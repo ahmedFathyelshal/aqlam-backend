@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -113,6 +115,107 @@ public class WalletTests(ApiFactory factory)
         var student = factory.CreateBrowserClient();
         await TestUsers.RegisterAndLoginAsync(student, TestUsers.Student, "walstu");
         Assert.False((await student.PostAsJsonAsync($"/api/orgs/{org}/wallet/payouts", new { amount = 10m })).IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task A_refund_reverses_the_sale_takes_access_back_and_can_push_earnings_below_zero()
+    {
+        var (teacher, org) = await TeacherWithPersonalOrgAsync(factory, "walr");
+        var courseId = await MarketplaceTests.PublicCourseAsync(teacher, org, $"Refund {Guid.NewGuid():N}"[..20], price: 200m);
+        var admin = await AdminAsync();
+        (await admin.PutAsJsonAsync($"/api/platform/marketplace/organizations/{org}/commission", new { commissionPercent = 20m })).EnsureSuccessStatusCode();
+
+        async Task<(HttpClient Student, string PaymentId)> BuyAsync(string prefix)
+        {
+            var s = factory.CreateBrowserClient();
+            await TestUsers.RegisterAndLoginAsync(s, TestUsers.Student, prefix);
+            var id = (await Data(await s.PostAsync($"/api/orgs/{org}/learn/courses/{courseId}/checkout", null))).GetProperty("paymentId").GetString()!;
+            (await s.PostAsJsonAsync($"/api/payments/{id}/test-complete", new { succeed = true })).EnsureSuccessStatusCode();
+            return (s, id);
+        }
+
+        var (student, paymentId) = await BuyAsync("walrefa");
+        Assert.Equal(160m, (await Data(await teacher.GetAsync($"/api/orgs/{org}/wallet"))).GetProperty("total").GetDecimal());
+
+        // Only the platform admin refunds, and only with a reason.
+        Assert.Equal(HttpStatusCode.Forbidden, (await teacher.PostAsJsonAsync($"/api/platform/payments/{paymentId}/refund", new { reason = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsJsonAsync($"/api/platform/payments/{paymentId}/refund", new { reason = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/platform/payments/{paymentId}/refund", new { reason = " " })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync($"/api/platform/payments/{Guid.NewGuid()}/refund", new { reason = "x" })).StatusCode);
+        var listed = await Data(await admin.GetAsync($"/api/platform/payments?status=Succeeded&search={org}"));
+        Assert.Contains(listed.EnumerateArray(), p => p.GetProperty("id").GetString() == paymentId);
+
+        var refunded = await Data(await admin.PostAsJsonAsync($"/api/platform/payments/{paymentId}/refund", new { reason = "Duplicate purchase" }));
+        Assert.Equal("Refunded", refunded.GetProperty("status").GetString());
+        Assert.Equal("Duplicate purchase", refunded.GetProperty("refundReason").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/platform/payments/{paymentId}/refund", new { reason = "again" })).StatusCode);
+
+        // The teacher's earnings are back to zero, and the ledger still balances: sale and reversal cancel out.
+        var wallet = await Data(await teacher.GetAsync($"/api/orgs/{org}/wallet"));
+        Assert.Equal(0m, wallet.GetProperty("total").GetDecimal());
+        Assert.Equal(0m, wallet.GetProperty("pending").GetDecimal());
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<global::AqlamAcademy.Infrastructure.Persistence.ApplicationDbContext>();
+            var lines = await db.LedgerEntries.Where(l => l.PaymentId == Guid.Parse(paymentId)).ToListAsync();
+            Assert.Equal(8, lines.Count);
+            Assert.Equal(4, lines.Count(l => l.IsReversal));
+            Assert.Equal(0m, lines.Sum(l => l.Amount));
+            foreach (var group in lines.GroupBy(l => l.TransactionId))
+                Assert.Equal(0m, group.Sum(l => l.Amount));
+        }
+
+        // Access is gone: the student can buy again, which is refused while an enrollment is usable.
+        Assert.Equal(HttpStatusCode.OK, (await student.PostAsync($"/api/orgs/{org}/learn/courses/{courseId}/checkout", null)).StatusCode);
+
+        // A refund after the money was withdrawn: earnings go below zero and nothing more can be withdrawn.
+        var originalFees = await Data(await admin.GetAsync("/api/platform/marketplace/fees"));
+        try
+        {
+            await SetFeesAsync(admin, originalFees, holdDays: 0, minimumSar: null);
+            await SaveAccountAsync(teacher, org);
+            var (_, secondPayment) = await BuyAsync("walrefb");
+            var payout = await Data(await teacher.PostAsJsonAsync($"/api/orgs/{org}/wallet/payouts", new { amount = 160m }));
+            (await admin.PostAsJsonAsync($"/api/platform/payouts/{payout.GetProperty("id").GetString()}/paid", new { transferReference = "BANK-1" })).EnsureSuccessStatusCode();
+            (await admin.PostAsJsonAsync($"/api/platform/payments/{secondPayment}/refund", new { reason = "Chargeback" })).EnsureSuccessStatusCode();
+            wallet = await Data(await teacher.GetAsync($"/api/orgs/{org}/wallet"));
+            Assert.Equal(-160m, wallet.GetProperty("total").GetDecimal());
+            Assert.Equal(0m, wallet.GetProperty("available").GetDecimal());
+            Assert.Equal(HttpStatusCode.BadRequest, (await teacher.PostAsJsonAsync($"/api/orgs/{org}/wallet/payouts", new { amount = 10m })).StatusCode);
+
+            // The next sale pays the difference back first.
+            await BuyAsync("walrefc");
+            Assert.Equal(0m, (await Data(await teacher.GetAsync($"/api/orgs/{org}/wallet"))).GetProperty("total").GetDecimal());
+        }
+        finally
+        {
+            await SetFeesAsync(admin, originalFees, originalFees.GetProperty("payoutHoldDays").GetInt32(), originalFees.TryGetProperty("minimumPayoutSar", out var m) && m.ValueKind == JsonValueKind.Number ? m.GetDecimal() : null);
+        }
+    }
+
+    [Fact]
+    public async Task Ledger_lines_cannot_be_changed_or_removed_even_with_direct_database_access()
+    {
+        var (teacher, org) = await TeacherWithPersonalOrgAsync(factory, "wall");
+        var courseId = await MarketplaceTests.PublicCourseAsync(teacher, org, $"Ledger {Guid.NewGuid():N}"[..18], price: 100m);
+        var student = factory.CreateBrowserClient();
+        await TestUsers.RegisterAndLoginAsync(student, TestUsers.Student, "wallbuy");
+        var id = (await Data(await student.PostAsync($"/api/orgs/{org}/learn/courses/{courseId}/checkout", null))).GetProperty("paymentId").GetString()!;
+        (await student.PostAsJsonAsync($"/api/payments/{id}/test-complete", new { succeed = true })).EnsureSuccessStatusCode();
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<global::AqlamAcademy.Infrastructure.Persistence.ApplicationDbContext>();
+        var line = await db.LedgerEntries.AsNoTracking().FirstAsync(l => l.PaymentId == Guid.Parse(id));
+
+        var update = await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync("UPDATE \"Payments\".\"LedgerEntries\" SET \"Amount\" = 1 WHERE \"Id\" = {0}", line.Id));
+        Assert.Contains("append-only", update.ToString());
+        var delete = await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync("DELETE FROM \"Payments\".\"LedgerEntries\" WHERE \"Id\" = {0}", line.Id));
+        Assert.Contains("append-only", delete.ToString());
+        var truncate = await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync("TRUNCATE \"Payments\".\"LedgerEntries\""));
+        Assert.Contains("append-only", truncate.ToString());
+
+        // The line is untouched.
+        Assert.Equal(line.Amount, (await db.LedgerEntries.AsNoTracking().FirstAsync(l => l.Id == line.Id)).Amount);
     }
 
     private static async Task SaveAccountAsync(HttpClient teacher, string org) =>

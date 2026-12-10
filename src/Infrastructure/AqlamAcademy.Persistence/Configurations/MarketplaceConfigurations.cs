@@ -107,6 +107,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(x => x.Provider).HasMaxLength(32).IsRequired();
         builder.Property(x => x.ProviderReference).HasMaxLength(128).IsRequired();
         builder.Property(x => x.FailureReason).HasMaxLength(500);
+        builder.Property(x => x.RefundReason).HasMaxLength(500);
     }
 }
 
@@ -119,8 +120,8 @@ public class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEntry>
         builder.HasIndex(x => x.TransactionId);
         builder.HasIndex(x => x.PayoutId);
         builder.HasIndex(x => new { x.OrganizationId, x.Account });
-        // A payment is booked once, whatever the provider repeats.
-        builder.HasIndex(x => new { x.PaymentId, x.Account }).IsUnique().HasFilter($"\"{nameof(LedgerEntry.PaymentId)}\" IS NOT NULL");
+        // A payment is booked once, whatever the provider repeats, and reversed at most once when refunded.
+        builder.HasIndex(x => new { x.PaymentId, x.Account, x.IsReversal }).IsUnique().HasFilter($"\"{nameof(LedgerEntry.PaymentId)}\" IS NOT NULL");
         builder.Property(x => x.Amount).HasPrecision(18, 4);
         builder.Property(x => x.Currency).HasMaxLength(3).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(300).IsRequired();

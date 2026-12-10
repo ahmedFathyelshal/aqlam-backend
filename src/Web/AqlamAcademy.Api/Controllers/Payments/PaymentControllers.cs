@@ -137,6 +137,28 @@ public class PlatformPayoutsController(IPayoutAdminService payouts) : Controller
     private IActionResult ToActionResult(Result result) => result.Succeeded ? Ok(result) : this.ToFailureResult(result);
 }
 
+/// <summary>Platform admin: payments and refunds. The money goes back to the buyer through the provider; here the sale is reversed.</summary>
+[ApiController]
+[Route("api/platform/payments")]
+[Authorize(Roles = PlatformRoles.SuperAdmin)]
+public class PlatformPaymentsController(IRefundService refunds) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? search, CancellationToken cancellationToken) =>
+        Ok(Result<IReadOnlyList<AdminPaymentDto>>.Success(await refunds.ListAsync(status, search, cancellationToken)));
+
+    public record RefundRequest(string? Reason);
+
+    [HttpPost("{id:guid}/refund")]
+    public async Task<IActionResult> Refund(Guid id, [FromBody] RefundRequest body, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.Reason) || body.Reason.Length > 500)
+            return this.ToFailureResult(Result<AdminPaymentDto>.Failure(["Give the reason (up to 500 characters)."]));
+        var result = await refunds.RefundAsync(id, body.Reason.Trim(), cancellationToken);
+        return result.Succeeded ? Ok(result) : this.ToFailureResult(result);
+    }
+}
+
 /// <summary>Activation code batches of one course (owners, admins and coordinators; the teacher in a personal academy).</summary>
 [ApiController]
 [Route("api/orgs/{org}/courses/{id:guid}/code-batches")]

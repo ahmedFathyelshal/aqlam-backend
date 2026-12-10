@@ -6,7 +6,9 @@ public enum PaymentStatus
 {
     Pending = 1,
     Succeeded = 2,
-    Failed = 3
+    Failed = 3,
+    /// <summary>Paid, then given back by the platform admin: the sale is reversed in the ledger and access is withdrawn.</summary>
+    Refunded = 4
 }
 
 /// <summary>
@@ -39,6 +41,10 @@ public class Payment
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAtUtc { get; set; }
+
+    public DateTime? RefundedAtUtc { get; set; }
+    public Guid? RefundedByUserId { get; set; }
+    public string? RefundReason { get; set; }
 }
 
 /// <summary>Where money sits in the ledger.</summary>
@@ -118,6 +124,8 @@ public class LedgerEntry
     public string Currency { get; set; } = "SAR";
     public Guid? PaymentId { get; set; }
     public Guid? PayoutId { get; set; }
+    /// <summary>True on the lines that cancel a sale's lines when it is refunded (one reversal per payment).</summary>
+    public bool IsReversal { get; set; }
     public string Description { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

@@ -1197,6 +1197,9 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<bool>("IsReversal")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid?>("OrganizationId")
                         .HasColumnType("uuid");
 
@@ -1217,7 +1220,7 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations
 
                     b.HasIndex("OrganizationId", "Account");
 
-                    b.HasIndex("PaymentId", "Account")
+                    b.HasIndex("PaymentId", "Account", "IsReversal")
                         .IsUnique()
                         .HasFilter("\"PaymentId\" IS NOT NULL");
 
@@ -1278,6 +1281,16 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
+
+                    b.Property<string>("RefundReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("RefundedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RefundedByUserId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
