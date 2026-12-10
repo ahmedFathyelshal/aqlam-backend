@@ -74,6 +74,16 @@ public static class DependencyInjection
         services.AddScoped<ILookupService, LookupService>();
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<IOrganizationPolicyReader, OrganizationPolicyReader>();
+        services.Configure<Videos.VideoOptions>(configuration.GetSection(Videos.VideoOptions.SectionName));
+        if (string.Equals(configuration[$"{Videos.VideoOptions.SectionName}:Provider"], Videos.VideoOptions.S3, StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<AqlamAcademy.Application.Features.Teacher.Videos.IVideoStorage, Videos.S3VideoStorage>();
+        else
+        {
+            services.AddSingleton<Videos.LocalVideoStorage>();
+            services.AddSingleton<AqlamAcademy.Application.Features.Teacher.Videos.IVideoStorage>(sp => sp.GetRequiredService<Videos.LocalVideoStorage>());
+        }
+        services.AddScoped<Videos.VideoPlayback>();
+        services.AddScoped<AqlamAcademy.Application.Features.Teacher.Videos.IVideoLibrary, Videos.VideoLibrary>();
         services.AddScoped<LearnerAccess>();
         services.AddScoped<Learners>();
         services.AddScoped<ClassEnrollmentSync>();

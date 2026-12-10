@@ -57,7 +57,7 @@ public static class CourseLifecycle
 
         foreach (var lesson in lessons)
         {
-            if (lesson.Type == LessonType.Video && string.IsNullOrWhiteSpace(lesson.VideoUrl))
+            if (lesson.Type == LessonType.Video && string.IsNullOrWhiteSpace(lesson.VideoUrl) && lesson.VideoAssetId is null)
                 issues.Add($"Lesson \"{lesson.Title}\" needs a video.");
             if (lesson.Type == LessonType.Article && string.IsNullOrWhiteSpace(lesson.Content))
                 issues.Add($"Lesson \"{lesson.Title}\" needs article content.");

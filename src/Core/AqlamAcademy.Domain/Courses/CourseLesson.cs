@@ -22,6 +22,9 @@ public class CourseLesson : BaseEntity
 
     public string? VideoUrl { get; set; }
 
+    /// <summary>A video uploaded to the platform's storage; used instead of <see cref="VideoUrl"/> when set.</summary>
+    public Guid? VideoAssetId { get; set; }
+
     [MaxLength(500)]
     public string? Summary { get; set; }
 

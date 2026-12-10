@@ -48,6 +48,7 @@ public record CourseLessonDto
     public int? DurationInMinutes { get; init; }
     public bool IsFreePreview { get; init; }
     public string? VideoUrl { get; init; }
+    public Guid? VideoAssetId { get; init; }
     public string? Summary { get; init; }
     public string? Content { get; init; }
     public int UnlockDaysAfterEnrollment { get; init; }

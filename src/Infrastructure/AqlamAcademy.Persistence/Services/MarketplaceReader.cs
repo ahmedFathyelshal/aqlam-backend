@@ -20,7 +20,8 @@ public class MarketplaceReader(
     TenantStores tenants,
     ICurrentUserService currentUser,
     PaymentProviders providers,
-    Learners learners) : IMarketplaceReader
+    Learners learners,
+    Videos.VideoPlayback videos) : IMarketplaceReader
 {
     private const int MaxPageSize = 48;
 
@@ -184,10 +185,11 @@ public class MarketplaceReader(
         var lesson = await tenant.CourseLessons.AsNoTracking()
             .Where(l => l.Id == lessonId && l.Chapter.CourseId == row.CourseId && l.IsPublished && l.IsFreePreview && !l.Chapter.IsDeleted)
             .FirstOrDefaultAsync(cancellationToken);
-        return lesson is null
-            ? Result<PreviewLessonDto>.NotFound("This lesson is not a free preview.")
-            : Result<PreviewLessonDto>.Success(new PreviewLessonDto(lesson.Id, lesson.Title, lesson.Type.ToString(),
-                lesson.VideoUrl, lesson.Summary, lesson.Content, lesson.DurationInMinutes));
+        if (lesson is null)
+            return Result<PreviewLessonDto>.NotFound("This lesson is not a free preview.");
+        var hostedUrl = await videos.UrlAsync(tenant, lesson.VideoAssetId, cancellationToken);
+        return Result<PreviewLessonDto>.Success(new PreviewLessonDto(lesson.Id, lesson.Title, lesson.Type.ToString(),
+            hostedUrl ?? lesson.VideoUrl, lesson.Summary, lesson.Content, lesson.DurationInMinutes, hostedUrl is not null));
     }
 
     public async Task<(byte[] Content, string ContentType)?> TeacherPhotoAsync(string slug, CancellationToken cancellationToken)

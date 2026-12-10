@@ -1,0 +1,27 @@
+using AqlamAcademy.Domain.Common;
+
+namespace AqlamAcademy.Domain.Courses;
+
+public enum VideoStatus
+{
+    /// <summary>The upload address was handed out; the file has not been confirmed yet.</summary>
+    Uploading = 1,
+    /// <summary>The file is stored and can be attached to a lesson.</summary>
+    Ready = 2
+}
+
+/// <summary>
+/// A video file uploaded by the organization and stored in the platform's object storage (not on a third-party site).
+/// A lesson points at it by id; students never see the storage address, only short-lived signed links.
+/// </summary>
+public class VideoAsset : BaseEntity
+{
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+    /// <summary>Size announced when the upload started, replaced by the stored size when it is confirmed.</summary>
+    public long SizeBytes { get; set; }
+    /// <summary>Where the file lives in the storage (never sent to students).</summary>
+    public string StorageKey { get; set; } = string.Empty;
+    public VideoStatus Status { get; set; } = VideoStatus.Uploading;
+    public Guid UploadedByUserId { get; set; }
+}

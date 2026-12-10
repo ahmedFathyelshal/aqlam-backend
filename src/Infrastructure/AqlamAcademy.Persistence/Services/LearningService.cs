@@ -24,11 +24,13 @@ public class LearningService : ILearningService
     private readonly IMembershipService _memberships;
     private readonly LearnerAccess _access;
     private readonly Learners _learners;
+    private readonly Videos.VideoPlayback _videos;
 
     public LearningService(TenantDbContext tenant, ApplicationDbContext platform, ICurrentUserService currentUser,
-        ICurrentOrganization currentOrganization, IMembershipService memberships, LearnerAccess access, Learners learners)
+        ICurrentOrganization currentOrganization, IMembershipService memberships, LearnerAccess access, Learners learners, Videos.VideoPlayback videos)
     {
         _learners = learners;
+        _videos = videos;
         _tenant = tenant;
         _platform = platform;
         _currentUser = currentUser;
@@ -198,9 +200,19 @@ public class LearningService : ILearningService
         var lesson = visible[index];
         progress.TryGetValue(lessonId, out var p);
 
+        // An uploaded video is played from a short-lived signed link, with the viewer's name shown over it as a deterrent to leaking.
+        var hostedUrl = await _videos.UrlAsync(_tenant, lesson.VideoAssetId, cancellationToken);
+        string? watermark = null;
+        if (hostedUrl is not null)
+        {
+            var me = await _platform.Users.AsNoTracking().Where(u => u.Id == _currentUser.UserId).Select(u => new { u.FullName, u.UserName }).FirstOrDefaultAsync(cancellationToken);
+            var name = string.IsNullOrWhiteSpace(me?.FullName) ? me?.UserName : me.FullName;
+            watermark = $"{name} · {_currentUser.UserId.ToString("N")[..8]}";
+        }
+
         return Result<LessonContentDto>.Success(new LessonContentDto(
             lesson.Id, course.Id, lesson.Title, lesson.Type.ToString(), lesson.DurationInMinutes,
-            lesson.VideoUrl, lesson.Summary, lesson.Content,
+            hostedUrl ?? lesson.VideoUrl, lesson.Summary, lesson.Content,
             lesson.Resources.OrderBy(r => r.CreatedAtUtc).Select(r => new LessonResourceDto
             {
                 Id = r.Id,
@@ -211,7 +223,8 @@ public class LearningService : ILearningService
             }).ToList(),
             p?.WatchedPercent ?? 0, p?.LastPositionSeconds ?? 0, p?.IsCompleted ?? false,
             index > 0 ? visible[index - 1].Id : null,
-            index < visible.Count - 1 ? visible[index + 1].Id : null));
+            index < visible.Count - 1 ? visible[index + 1].Id : null,
+            hostedUrl is not null, watermark));
     }
 
     public async Task<Result<ProgressResultDto>> RecordProgressAsync(Guid lessonId, int? positionSeconds, int? watchedPercent, bool markCompleted, CancellationToken cancellationToken)

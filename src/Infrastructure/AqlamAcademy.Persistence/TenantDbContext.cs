@@ -27,6 +27,7 @@ public class TenantDbContext : MultiTenantDbContext
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseChapter> CourseChapters => Set<CourseChapter>();
     public DbSet<CourseLesson> CourseLessons => Set<CourseLesson>();
+    public DbSet<VideoAsset> VideoAssets => Set<VideoAsset>();
     public DbSet<LessonResource> LessonResources => Set<LessonResource>();
     public DbSet<AqlamAcademy.Domain.Learning.LessonProgress> LessonProgress => Set<AqlamAcademy.Domain.Learning.LessonProgress>();
     public DbSet<AqlamAcademy.Domain.Assessments.Question> Questions => Set<AqlamAcademy.Domain.Assessments.Question>();

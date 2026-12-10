@@ -70,6 +70,26 @@ Recommended schedule for the pilot:
 
 Practise this once on a spare database before the pilot starts.
 
+## 4b. Course videos (storage)
+
+Teachers upload MP4 or WebM videos (up to 2 GB by default). Files are kept in object storage and played through
+short-lived signed links, with the viewer's name shown over the video. Choose the storage with the `Videos` settings:
+
+| Setting | Meaning |
+|---|---|
+| `Videos__Provider` | `Local` (a folder, development only: the folder is lost on Render) or `S3` (any S3-compatible bucket) |
+| `Videos__ServiceUrl` | Cloudflare R2: `https://<account-id>.r2.cloudflarestorage.com`; AWS S3: the regional endpoint |
+| `Videos__Bucket` | bucket name |
+| `Videos__AccessKey`, `Videos__SecretKey` | an access key limited to that bucket (never commit these) |
+| `Videos__Region` | `auto` for R2, the region for S3 |
+| `Videos__MaxUploadMegabytes` | largest file accepted (default 2048) |
+
+Recommended: **Cloudflare R2** (no charge for downloads). The bucket must allow browser uploads and playback, so set its CORS
+rules to allow your site's origin with methods `PUT` and `GET`, the header `Content-Type`, and expose `Content-Length`,
+`Content-Range` and `Accept-Ranges`. Keep the bucket private: students never get the bucket address, only signed links.
+
+The viewer's-name overlay discourages sharing recordings; it does not stop a determined person from screen-recording.
+
 ## 5. Platform administration
 
 The platform admin console (`/admin/console`) holds: user search, lock/unlock, temporary passwords for any account, suspending a school, personal-data requests (export/delete) and the audit log. A suspended school's members lose access within about two minutes and its courses leave the marketplace; data is kept.

@@ -135,6 +135,16 @@ public class CourseService : ICourseService
         if (unknownIds.Count > 0)
             return Result<CourseDraftDto>.Failure(unknownIds);
 
+        // A lesson may only use a video of this organization that finished uploading.
+        var wantedVideos = command.Chapters.SelectMany(c => c.Lessons ?? []).Where(l => l.VideoAssetId is not null).Select(l => l.VideoAssetId!.Value).Distinct().ToList();
+        if (wantedVideos.Count > 0)
+        {
+            var ready = await _context.VideoAssets.AsNoTracking().Where(v => wantedVideos.Contains(v.Id) && v.Status == VideoStatus.Ready).Select(v => v.Id).ToListAsync(cancellationToken);
+            var missing = wantedVideos.Except(ready).ToList();
+            if (missing.Count > 0)
+                return Result<CourseDraftDto>.Failure(["A selected video is missing or has not finished uploading."]);
+        }
+
         var now = DateTime.UtcNow;
         var keptChapterIds = new HashSet<Guid>();
         var keptLessonIds = new HashSet<Guid>();
@@ -337,7 +347,8 @@ public class CourseService : ICourseService
         lesson.DurationInMinutes = input.DurationInMinutes;
         lesson.IsFreePreview = input.IsFreePreview;
         lesson.IsPublished = input.IsPublished;
-        lesson.VideoUrl = input.VideoUrl;
+        lesson.VideoUrl = input.VideoAssetId is null ? input.VideoUrl : null;
+        lesson.VideoAssetId = input.VideoAssetId;
         lesson.Summary = input.Summary;
         lesson.Content = input.Content;
         lesson.UnlockDaysAfterEnrollment = input.UnlockDaysAfterEnrollment;

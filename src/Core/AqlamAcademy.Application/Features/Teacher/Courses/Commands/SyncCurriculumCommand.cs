@@ -28,6 +28,7 @@ public record SyncLessonInput(
     bool IsFreePreview,
     bool IsPublished,
     string? VideoUrl,
+    Guid? VideoAssetId,
     string? Summary,
     string? Content,
     int UnlockDaysAfterEnrollment,

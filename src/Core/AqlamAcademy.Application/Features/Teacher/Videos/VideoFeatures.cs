@@ -1,0 +1,34 @@
+using AqlamAcademy.Application.Common.Models;
+
+namespace AqlamAcademy.Application.Features.Teacher.Videos;
+
+/// <summary>Where the browser sends the file: a PUT with the given headers, straight to the storage.</summary>
+public record VideoUploadDto(Guid VideoId, string Method, string Url, IReadOnlyDictionary<string, string> Headers, long MaxBytes);
+
+public record VideoDto(Guid Id, string FileName, long SizeBytes, string Status);
+
+public record StoredObject(long SizeBytes);
+
+/// <summary>An object store for course videos: the platform's own bucket (S3-compatible) or a folder on disk for development.</summary>
+public interface IVideoStorage
+{
+    /// <summary>A short-lived address the browser uploads the file to.</summary>
+    VideoUploadTarget CreateUploadTarget(string key, string contentType, long sizeBytes, TimeSpan lifetime);
+    /// <summary>Null when nothing was uploaded under that key.</summary>
+    Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken);
+    /// <summary>A short-lived address a signed-in learner plays the video from (supports seeking).</summary>
+    string CreatePlaybackUrl(string key, string contentType, TimeSpan lifetime);
+    Task DeleteAsync(string key, CancellationToken cancellationToken);
+}
+
+public record VideoUploadTarget(string Method, string Url, IReadOnlyDictionary<string, string> Headers);
+
+/// <summary>Teachers' video library of the current organization.</summary>
+public interface IVideoLibrary
+{
+    Task<Result<VideoUploadDto>> BeginUploadAsync(string fileName, string contentType, long sizeBytes, CancellationToken cancellationToken);
+    Task<Result<VideoDto>> CompleteAsync(Guid videoId, CancellationToken cancellationToken);
+    Task<Result<VideoDto>> GetAsync(Guid videoId, CancellationToken cancellationToken);
+    /// <summary>Removes an unused video (one no lesson points at) from the library and the storage.</summary>
+    Task<Result<bool>> DeleteAsync(Guid videoId, CancellationToken cancellationToken);
+}

@@ -20,6 +20,7 @@ public class CourseLessonConfiguration : IEntityTypeConfiguration<CourseLesson>
 
         builder.Property(x => x.Title).IsRequired().HasMaxLength(200);
         builder.Property(x => x.VideoUrl).HasMaxLength(1000);
+        builder.HasIndex(x => x.VideoAssetId);
         builder.Property(x => x.Summary).HasMaxLength(500);
 
         builder.HasOne(x => x.Chapter)

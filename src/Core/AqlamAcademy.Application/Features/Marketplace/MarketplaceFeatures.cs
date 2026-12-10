@@ -103,7 +103,7 @@ public record CoursePageDto(
     bool OnlinePaymentAvailable,
     CourseViewerDto Viewer);
 
-public record PreviewLessonDto(Guid Id, string Title, string Type, string? VideoUrl, string? Summary, string? Content, int? DurationInMinutes);
+public record PreviewLessonDto(Guid Id, string Title, string Type, string? VideoUrl, string? Summary, string? Content, int? DurationInMinutes, bool HostedVideo = false);
 
 public interface IMarketplaceReader
 {

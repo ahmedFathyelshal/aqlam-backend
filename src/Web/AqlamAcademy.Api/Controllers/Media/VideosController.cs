@@ -1,0 +1,36 @@
+using AqlamAcademy.Api.Infrastructure;
+using AqlamAcademy.Api.Infrastructure.Authorization;
+using AqlamAcademy.Application.Common.Authorization;
+using AqlamAcademy.Application.Common.Models;
+using AqlamAcademy.Application.Features.Teacher.Videos;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AqlamAcademy.Api.Controllers.Media;
+
+/// <summary>Teachers' video uploads: ask for an upload address, send the file straight to the storage, confirm.</summary>
+[Route("api/orgs/{org}/videos")]
+[Route("api/videos")]
+[ApiController]
+[HasPermission(Permissions.CoursesEdit)]
+public class VideosController(IVideoLibrary videos) : ControllerBase
+{
+    public record BeginUploadRequest(string? FileName, string? ContentType, long SizeBytes);
+
+    [HttpPost]
+    public async Task<IActionResult> Begin([FromBody] BeginUploadRequest body, CancellationToken cancellationToken) =>
+        ToActionResult(await videos.BeginUploadAsync(body.FileName ?? "video", body.ContentType ?? string.Empty, body.SizeBytes, cancellationToken));
+
+    [HttpPost("{id:guid}/complete")]
+    public async Task<IActionResult> Complete(Guid id, CancellationToken cancellationToken) =>
+        ToActionResult(await videos.CompleteAsync(id, cancellationToken));
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken) =>
+        ToActionResult(await videos.GetAsync(id, cancellationToken));
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
+        ToActionResult(await videos.DeleteAsync(id, cancellationToken));
+
+    private IActionResult ToActionResult(Result result) => result.Succeeded ? Ok(result) : this.ToFailureResult(result);
+}

@@ -43,7 +43,9 @@ public record LessonContentDto(
     int LastPositionSeconds,
     bool IsCompleted,
     Guid? PreviousLessonId,
-    Guid? NextLessonId);
+    Guid? NextLessonId,
+    bool HostedVideo = false,
+    string? Watermark = null);
 
 public record ProgressResultDto(
     Guid LessonId,
