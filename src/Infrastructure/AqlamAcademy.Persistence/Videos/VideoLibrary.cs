@@ -3,6 +3,7 @@ using AqlamAcademy.Application.Common.Models;
 using AqlamAcademy.Application.Features.Teacher.Videos;
 using AqlamAcademy.Domain.Courses;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace AqlamAcademy.Infrastructure.Persistence.Videos;
@@ -17,6 +18,7 @@ public class VideoLibrary(
     ICurrentUserService currentUser,
     ICurrentOrganization currentOrganization,
     IAuditLog audit,
+    IHostEnvironment environment,
     IOptions<VideoOptions> options) : IVideoLibrary
 {
     private readonly VideoOptions _options = options.Value;
@@ -25,6 +27,9 @@ public class VideoLibrary(
     {
         if (currentOrganization.OrganizationId is not { } orgId)
             return Result<VideoUploadDto>.NotFound("Organization not found.");
+        // A folder on the server is lost on redeploy: outside development, uploads wait for a real bucket.
+        if (storage is LocalVideoStorage && !environment.IsDevelopment() && !_options.AllowLocalStorage)
+            return Result<VideoUploadDto>.Failure(["Video uploads are not set up yet on this server. Ask the platform administrator to connect video storage."]);
         contentType = contentType.Trim().ToLowerInvariant();
         if (!VideoOptions.AllowedTypes.Contains(contentType))
             return Result<VideoUploadDto>.Failure(["Upload an MP4 or WebM video."]);
