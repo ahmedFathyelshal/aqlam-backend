@@ -187,9 +187,10 @@ public class MarketplaceReader(
             .FirstOrDefaultAsync(cancellationToken);
         if (lesson is null)
             return Result<PreviewLessonDto>.NotFound("This lesson is not a free preview.");
-        var hostedUrl = await videos.UrlAsync(tenant, lesson.VideoAssetId, cancellationToken);
+        var hosted = await videos.PlayAsync(tenant, row.OrganizationId, lesson.VideoAssetId, null, cancellationToken);
+        var hostedUrl = hosted?.Url;
         return Result<PreviewLessonDto>.Success(new PreviewLessonDto(lesson.Id, lesson.Title, lesson.Type.ToString(),
-            hostedUrl ?? lesson.VideoUrl, lesson.Summary, lesson.Content, lesson.DurationInMinutes, hostedUrl is not null));
+            hostedUrl ?? (hosted is null ? lesson.VideoUrl : null), lesson.Summary, lesson.Content, lesson.DurationInMinutes, hosted is not null, hosted?.Streaming ?? false, hosted?.Preparing ?? false));
     }
 
     public async Task<(byte[] Content, string ContentType)?> TeacherPhotoAsync(string slug, CancellationToken cancellationToken)

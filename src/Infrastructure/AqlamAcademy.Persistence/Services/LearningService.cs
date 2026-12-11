@@ -201,9 +201,10 @@ public class LearningService : ILearningService
         progress.TryGetValue(lessonId, out var p);
 
         // An uploaded video is played from a short-lived signed link, with the viewer's name shown over it as a deterrent to leaking.
-        var hostedUrl = await _videos.UrlAsync(_tenant, lesson.VideoAssetId, cancellationToken);
+        var hosted = await _videos.PlayAsync(_tenant, _currentOrganization.OrganizationId ?? Guid.Empty, lesson.VideoAssetId, _currentUser.UserId, cancellationToken);
+        var hostedUrl = hosted?.Url;
         string? watermark = null;
-        if (hostedUrl is not null)
+        if (hosted is not null)
         {
             var me = await _platform.Users.AsNoTracking().Where(u => u.Id == _currentUser.UserId).Select(u => new { u.FullName, u.UserName }).FirstOrDefaultAsync(cancellationToken);
             var name = string.IsNullOrWhiteSpace(me?.FullName) ? me?.UserName : me.FullName;
@@ -231,7 +232,7 @@ public class LearningService : ILearningService
             p?.WatchedPercent ?? 0, p?.LastPositionSeconds ?? 0, p?.IsCompleted ?? false,
             index > 0 ? visible[index - 1].Id : null,
             index < visible.Count - 1 ? visible[index + 1].Id : null,
-            hostedUrl is not null, watermark));
+            hosted is not null, watermark, hosted?.Streaming ?? false, hosted?.Preparing ?? false));
     }
 
     public async Task<Result<ProgressResultDto>> RecordProgressAsync(Guid lessonId, int? positionSeconds, int? watchedPercent, bool markCompleted, CancellationToken cancellationToken)

@@ -20,6 +20,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app .
 
+# ffmpeg prepares encrypted video streams (see docs/operations.md, section 4b).
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
 # Render routes traffic to port 10000 and terminates HTTPS in front of the container.
 ENV ASPNETCORE_HTTP_PORTS=10000 \
     ForwardedHeaders__Enabled=true \

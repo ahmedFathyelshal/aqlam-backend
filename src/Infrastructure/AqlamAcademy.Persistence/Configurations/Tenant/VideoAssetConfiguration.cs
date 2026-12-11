@@ -19,6 +19,8 @@ public class VideoAssetConfiguration : IEntityTypeConfiguration<VideoAsset>
         builder.Property(x => x.FileName).IsRequired().HasMaxLength(200);
         builder.Property(x => x.ContentType).IsRequired().HasMaxLength(100);
         builder.Property(x => x.Kind).HasConversion<int>().HasDefaultValue(MediaKind.Video);
+        builder.Property(x => x.StreamStatus).HasConversion<int>().HasDefaultValue(StreamStatus.None);
+        builder.Property(x => x.StreamKey).HasMaxLength(400);
         builder.Property(x => x.StorageKey).IsRequired().HasMaxLength(300);
     }
 }

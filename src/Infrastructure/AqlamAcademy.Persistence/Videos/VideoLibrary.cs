@@ -19,7 +19,8 @@ public class VideoLibrary(
     ICurrentOrganization currentOrganization,
     IAuditLog audit,
     IHostEnvironment environment,
-    IOptions<VideoOptions> options) : IVideoLibrary
+    IOptions<VideoOptions> options,
+    HlsQueue hlsQueue) : IVideoLibrary
 {
     private readonly VideoOptions _options = options.Value;
 
@@ -98,7 +99,29 @@ public class VideoLibrary(
         asset.Status = VideoStatus.Ready;
         asset.LastModifiedAtUtc = DateTime.UtcNow;
         await tenant.SaveChangesAsync(cancellationToken);
+        if (asset.Kind == MediaKind.Video && await VideoPlayback.ClaimAsync(tenant, asset.Id, cancellationToken))
+            hlsQueue.Enqueue(currentOrganization.OrganizationId ?? Guid.Empty, asset.Id);
         await audit.WriteAsync(asset.Kind == MediaKind.File ? "file.upload" : "video.upload", currentUser.UserId, null, currentOrganization.OrganizationId, $"Uploaded {asset.Kind.ToString().ToLowerInvariant()} {asset.FileName} ({asset.SizeBytes} bytes).", cancellationToken);
+        return Result<VideoDto>.Success(ToDto(asset));
+    }
+
+    public async Task<Result<VideoDto>> PrepareStreamAsync(Guid videoId, CancellationToken cancellationToken)
+    {
+        var asset = await tenant.VideoAssets.FirstOrDefaultAsync(v => v.Id == videoId && v.Kind == MediaKind.Video, cancellationToken);
+        if (asset is null)
+            return Result<VideoDto>.NotFound("Video not found.");
+        if (asset.Status != VideoStatus.Ready)
+            return Result<VideoDto>.Conflict("The video has not finished uploading.");
+        if (asset.StreamStatus is StreamStatus.Failed or StreamStatus.Processing)
+        {
+            asset.StreamStatus = StreamStatus.None;
+            await tenant.SaveChangesAsync(cancellationToken);
+        }
+        if (asset.StreamStatus == StreamStatus.None && await VideoPlayback.ClaimAsync(tenant, asset.Id, cancellationToken))
+        {
+            hlsQueue.Enqueue(currentOrganization.OrganizationId ?? Guid.Empty, asset.Id);
+            asset.StreamStatus = StreamStatus.Processing;
+        }
         return Result<VideoDto>.Success(ToDto(asset));
     }
 
@@ -119,13 +142,35 @@ public class VideoLibrary(
             return Result<bool>.Conflict("This file is attached to a lesson. Remove it from the lesson first.");
 
         await storage.DeleteAsync(asset.StorageKey, cancellationToken);
+        await DeleteStreamAsync(asset, cancellationToken);
         tenant.VideoAssets.Remove(asset);
         await tenant.SaveChangesAsync(cancellationToken);
         await audit.WriteAsync("video.delete", currentUser.UserId, null, currentOrganization.OrganizationId, $"Deleted video {asset.FileName}.", cancellationToken);
         return Result<bool>.Success(true);
     }
 
-    private static VideoDto ToDto(VideoAsset a) => new(a.Id, a.FileName, a.SizeBytes, a.Status.ToString());
+    /// <summary>Removes the encrypted segments (their number is not stored, so they are found from the playlist).</summary>
+    private async Task DeleteStreamAsync(VideoAsset asset, CancellationToken cancellationToken)
+    {
+        if (asset.StreamStatus != StreamStatus.Ready || currentOrganization.OrganizationId is not { } orgId)
+            return;
+        var prefix = HlsTranscoder.PrefixFor(orgId, asset.Id);
+        try
+        {
+            await using var stream = await storage.OpenReadAsync(prefix + HlsTranscoder.PlaylistName, cancellationToken);
+            using var reader = new StreamReader(stream);
+            while (await reader.ReadLineAsync(cancellationToken) is { } line)
+                if (line.Length > 0 && line[0] != '#')
+                    await storage.DeleteAsync(prefix + line.Trim(), cancellationToken);
+            await storage.DeleteAsync(prefix + HlsTranscoder.PlaylistName, cancellationToken);
+        }
+        catch (Exception e) when (e is IOException or Amazon.S3.AmazonS3Exception)
+        {
+            // Leftover segments are harmless without the key, which goes with the row.
+        }
+    }
+
+    private static VideoDto ToDto(VideoAsset a) => new(a.Id, a.FileName, a.SizeBytes, a.Status.ToString(), a.StreamStatus.ToString());
 
     private static string CleanName(string name)
     {

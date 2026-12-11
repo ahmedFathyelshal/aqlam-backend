@@ -1366,6 +1366,15 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations.Tenant
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<string>("StreamKey")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<int>("StreamStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(64)

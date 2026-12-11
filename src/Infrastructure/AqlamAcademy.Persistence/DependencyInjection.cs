@@ -83,6 +83,10 @@ public static class DependencyInjection
             services.AddSingleton<AqlamAcademy.Application.Features.Teacher.Videos.IVideoStorage>(sp => sp.GetRequiredService<Videos.LocalVideoStorage>());
         }
         services.AddScoped<Videos.VideoPlayback>();
+        services.AddSingleton<Videos.HlsQueue>();
+        services.AddSingleton<Videos.StreamTokens>();
+        services.AddScoped<Videos.HlsTranscoder>();
+        services.AddHostedService<Videos.HlsWorker>();
         services.AddScoped<AqlamAcademy.Application.Features.Teacher.Videos.IVideoLibrary, Videos.VideoLibrary>();
         services.AddScoped<LearnerAccess>();
         services.AddScoped<Learners>();

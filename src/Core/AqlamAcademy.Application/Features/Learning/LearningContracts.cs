@@ -45,7 +45,9 @@ public record LessonContentDto(
     Guid? PreviousLessonId,
     Guid? NextLessonId,
     bool HostedVideo = false,
-    string? Watermark = null);
+    string? Watermark = null,
+    bool Streaming = false,
+    bool VideoPreparing = false);
 
 public record ProgressResultDto(
     Guid LessonId,

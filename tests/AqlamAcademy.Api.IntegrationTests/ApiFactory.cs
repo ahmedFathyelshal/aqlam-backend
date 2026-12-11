@@ -31,6 +31,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("JwtSettings__Rsa__PrivateKeyXml", rsa.ToXmlString(includePrivateParameters: true));
         Environment.SetEnvironmentVariable("RateLimiting__AuthPermitsPerMinute", "1000");
         Environment.SetEnvironmentVariable("RateLimiting__PublicPermitsPerMinute", "100000");
+        // Tests upload tiny fake videos: let them play the uploaded file when no encrypted stream exists (the real rule is tested with ffmpeg in HlsTests).
+        Environment.SetEnvironmentVariable("Videos__RequireStreaming", "false");
+        if (Environment.GetEnvironmentVariable("AQLAM_TEST_FFMPEG") is { Length: > 0 } ffmpeg)
+            Environment.SetEnvironmentVariable("Videos__FfmpegPath", ffmpeg);
         Environment.SetEnvironmentVariable("Platform__BootstrapAdmin__UserName", PlatformAdminUserName);
         Environment.SetEnvironmentVariable("Platform__BootstrapAdmin__Password", PlatformAdminPassword);
         Environment.SetEnvironmentVariable("JwtSettings__Rsa__PublicKeyXml", rsa.ToXmlString(includePrivateParameters: false));

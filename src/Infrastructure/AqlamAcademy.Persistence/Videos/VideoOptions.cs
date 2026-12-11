@@ -32,6 +32,21 @@ public class VideoOptions
     /// <summary>How long a link to an attachment works; it is made when the learner opens the lesson.</summary>
     public int FileLinkMinutes { get; set; } = 30;
 
+    /// <summary>Path of the ffmpeg program used to prepare encrypted streams (installed on the server; see docs/operations.md).</summary>
+    public string FfmpegPath { get; set; } = "ffmpeg";
+    /// <summary>
+    /// When true (default), students only watch the encrypted stream: a video whose stream is not ready yet shows
+    /// "being prepared" instead of falling back to the downloadable file. Turn off only for development without ffmpeg.
+    /// </summary>
+    public bool RequireStreaming { get; set; } = true;
+    /// <summary>How long a stream token (playlist and key) works; the player gets a new one with every lesson it opens.</summary>
+    public int StreamMinutes { get; set; } = 180;
+    /// <summary>A token may fetch the key this many times; the player needs it once, so repeats suggest sharing.</summary>
+    public int MaxKeyFetchesPerToken { get; set; } = 10;
+    public int MaxStreamHeight { get; set; } = 720;
+    public int SegmentSeconds { get; set; } = 6;
+    public int TranscodeTimeoutMinutes { get; set; } = 90;
+
     public long MaxFileBytes => MaxFileMegabytes * 1024L * 1024L;
     public long MaxBytes => MaxUploadMegabytes * 1024L * 1024L;
     public static readonly string[] AllowedTypes = ["video/mp4", "video/webm"];

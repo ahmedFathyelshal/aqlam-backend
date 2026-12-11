@@ -10,6 +10,15 @@ public enum VideoStatus
     Ready = 2
 }
 
+/// <summary>Whether the video has been turned into an encrypted stream (HLS) that students watch instead of the uploaded file.</summary>
+public enum StreamStatus
+{
+    None = 0,
+    Processing = 1,
+    Ready = 2,
+    Failed = 3
+}
+
 /// <summary>What a stored media object is. Files (PDF, Office, images) are lesson attachments hosted by the platform.</summary>
 public enum MediaKind
 {
@@ -33,4 +42,7 @@ public class VideoAsset : BaseEntity
     public Guid UploadedByUserId { get; set; }
     /// <summary>Video by default; File for a lesson attachment (same storage, same signed links).</summary>
     public MediaKind Kind { get; set; } = MediaKind.Video;
+    public StreamStatus StreamStatus { get; set; } = StreamStatus.None;
+    /// <summary>The AES key of the stream, protected by data protection (never sent to the browser except inside a short-lived token's key address).</summary>
+    public string? StreamKey { get; set; }
 }

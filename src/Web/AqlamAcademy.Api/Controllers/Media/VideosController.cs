@@ -29,6 +29,11 @@ public class VideosController(IVideoLibrary videos) : ControllerBase
     public async Task<IActionResult> Complete(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await videos.CompleteAsync(id, cancellationToken));
 
+    /// <summary>Asks again for the encrypted stream of a video whose preparation failed.</summary>
+    [HttpPost("{id:guid}/stream")]
+    public async Task<IActionResult> PrepareStream(Guid id, CancellationToken cancellationToken) =>
+        ToActionResult(await videos.PrepareStreamAsync(id, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await videos.GetAsync(id, cancellationToken));

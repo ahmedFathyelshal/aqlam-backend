@@ -35,6 +35,15 @@ public class LocalVideoStorage : IVideoStorage
     public string CreatePlaybackUrl(string key, string contentType, TimeSpan lifetime, string? attachmentName = null) =>
         $"/api/media/play/{Token(PlayPurpose, key, contentType, lifetime, attachmentName)}";
 
+    public Task<Stream> OpenReadAsync(string key, CancellationToken cancellationToken) =>
+        Task.FromResult<Stream>(new FileStream(PathOf(key), FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true));
+
+    public Task PutFileAsync(string key, string path, string contentType, CancellationToken cancellationToken)
+    {
+        File.Copy(path, PathOf(key), overwrite: true);
+        return Task.CompletedTask;
+    }
+
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
         var path = PathOf(key);

@@ -64,6 +64,22 @@ public sealed class S3VideoStorage : IVideoStorage, IDisposable
             ResponseHeaderOverrides = new ResponseHeaderOverrides { ContentType = contentType, ContentDisposition = ContentDispositions.For(attachmentName) },
         });
 
+    public async Task<Stream> OpenReadAsync(string key, CancellationToken cancellationToken) =>
+        (await _client.GetObjectAsync(_bucket, key, cancellationToken)).ResponseStream;
+
+    /// <summary>Uploads through a signed address, the same way the browser does, so it behaves the same on every S3-compatible bucket.</summary>
+    public async Task PutFileAsync(string key, string path, string contentType, CancellationToken cancellationToken)
+    {
+        var target = CreateUploadTarget(key, contentType, new FileInfo(path).Length, TimeSpan.FromMinutes(30));
+        await using var file = File.OpenRead(path);
+        using var content = new StreamContent(file);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        using var response = await Upload.PutAsync(target.Url, content, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static readonly HttpClient Upload = new() { Timeout = TimeSpan.FromMinutes(30) };
+
     public Task DeleteAsync(string key, CancellationToken cancellationToken) => _client.DeleteObjectAsync(_bucket, key, cancellationToken);
 
     public void Dispose() => _client.Dispose();
