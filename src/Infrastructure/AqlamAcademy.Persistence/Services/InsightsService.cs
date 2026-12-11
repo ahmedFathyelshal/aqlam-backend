@@ -31,7 +31,7 @@ public class InsightsService(ApplicationDbContext platform, TenantDbContext tena
 
         var enrollments = await platform.Enrollments.AsNoTracking()
             .Where(e => e.OrganizationId == orgId && e.Status == EnrollmentStatus.Active)
-            .Select(e => new { e.UserId, e.CourseId, e.ProgressPercent, e.LastAccessedAtUtc })
+            .Select(e => new { e.UserId, e.CourseId, e.ProgressPercent, e.LastAccessedAtUtc, e.StartsAtUtc })
             .ToListAsync(cancellationToken);
         enrollments = enrollments.Where(e => courseTitles.ContainsKey(e.CourseId)).ToList();
 
@@ -70,7 +70,7 @@ public class InsightsService(ApplicationDbContext platform, TenantDbContext tena
         }
         var flagged = risks.Select(r => (r.Row.UserId, r.Row.CourseId)).ToHashSet();
         var quietSince = now.AddDays(-InactiveDays);
-        foreach (var e in enrollments.Where(e => e.ProgressPercent < 100 && (e.LastAccessedAtUtc ?? DateTime.MinValue) < quietSince && !flagged.Contains((e.UserId, e.CourseId))))
+        foreach (var e in enrollments.Where(e => e.ProgressPercent < 100 && (e.LastAccessedAtUtc ?? e.StartsAtUtc) < quietSince && e.StartsAtUtc < quietSince && !flagged.Contains((e.UserId, e.CourseId))))
             risks.Add((1, e.LastAccessedAtUtc?.Ticks ?? 0, new AtRiskStudentDto(e.UserId, string.Empty, e.CourseId, courseTitles[e.CourseId], "Inactive",
                 null, null, e.LastAccessedAtUtc, e.ProgressPercent)));
 

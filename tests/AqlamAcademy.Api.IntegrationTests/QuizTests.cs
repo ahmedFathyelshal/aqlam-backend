@@ -163,6 +163,7 @@ public class QuizTests(ApiFactory factory)
         Assert.Equal(0, risk.GetProperty("quizPercent").GetInt32());
         Assert.Contains("qifail", risk.GetProperty("fullName").GetString() + "x", StringComparison.OrdinalIgnoreCase);
         Assert.Equal("Check yourself", risk.GetProperty("quizTitle").GetString());
+        Assert.DoesNotContain(insights.GetProperty("atRisk").EnumerateArray(), r => r.GetProperty("reason").GetString() == "Inactive"); // brand-new enrolments are not "gone quiet"
 
         // A higher bar adds nobody else here (the passing student scored 100), a lower one removes the failing student.
         var strict = await DataOf(await setup.Teacher.GetAsync($"/api/orgs/{org}/insights?threshold=100"));
