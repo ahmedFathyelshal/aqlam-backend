@@ -19,7 +19,6 @@ public class TokenService : ITokenService
     private readonly JwtSettings _jwtSettings;
     private readonly ILogger<TokenService> _logger;
     private readonly UserManager<ApplicationUser> _userManager;
-    private const int MaxDevicesAllowed = 2;
     private const int ConcurrentRefreshGraceSeconds = 30;
 
     public TokenService(
@@ -242,7 +241,9 @@ public class TokenService : ITokenService
 
         // 2. Enforce global threshold: If at or above the threshold BEFORE adding the new one, revoke the oldest.
         // We allow MaxDevicesAllowed - 1 so the newly created token meets the exact cap.
-        while (activeTokens.Count >= MaxDevicesAllowed)
+        var maxDevices = Math.Max(1, _jwtSettings.MaxDevices);
+        var evicted = 0;
+        while (activeTokens.Count >= maxDevices)
         {
             var oldestToken = activeTokens.First();
             oldestToken.Status = TokenStatus.Revoked;
@@ -251,9 +252,37 @@ public class TokenService : ITokenService
             _context.Entry(oldestToken).State = EntityState.Modified;
             
             activeTokens.Remove(oldestToken);
+            evicted++;
+            _context.AuditEntries.Add(new AqlamAcademy.Domain.Organizations.AuditEntry
+            {
+                Action = "session.evicted",
+                ActorUserId = userId,
+                TargetUserId = userId,
+                Details = $"Older session ended because a new sign-in from {ipAddress ?? "?"} passed the limit of {maxDevices}. Ended session: {oldestToken.CreatedByIp ?? "?"}, {Truncate(oldestToken.UserAgent)}."
+            });
             _logger.LogInformation("Revoked token {TokenId} for User {UserId}. Device limit exceeded from new connection on {IP}.", oldestToken.Id, userId, ipAddress);
         }
+
+        // Many sessions pushed out in a day means the same login is in use in several places.
+        if (evicted > 0)
+        {
+            var since = DateTime.UtcNow.AddDays(-1);
+            var earlier = await _context.AuditEntries.CountAsync(a => a.TargetUserId == userId && a.Action == "session.evicted" && a.AtUtc >= since);
+            var already = await _context.AuditEntries.AnyAsync(a => a.TargetUserId == userId && a.Action == "session.shared-account" && a.AtUtc >= since);
+            if (!already && earlier + evicted >= Math.Max(1, _jwtSettings.SharedAccountEvictionsPerDay))
+            {
+                _context.AuditEntries.Add(new AqlamAcademy.Domain.Organizations.AuditEntry
+                {
+                    Action = "session.shared-account",
+                    ActorUserId = userId,
+                    TargetUserId = userId,
+                    Details = $"{earlier + evicted} sessions were ended by new sign-ins in 24 hours (limit {Math.Max(1, _jwtSettings.SharedAccountEvictionsPerDay)}). The login is probably used by more than one person."
+                });
+            }
+        }
     }
+
+    private static string Truncate(string? value) => string.IsNullOrEmpty(value) ? "?" : value.Length <= 80 ? value : value[..80];
 
     private (string Token, DateTime Expiration) GenerateAccessToken(ApplicationUser user, IList<string> roles, string? hostTenantId)
     {

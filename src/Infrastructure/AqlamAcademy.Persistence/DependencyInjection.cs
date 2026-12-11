@@ -85,6 +85,8 @@ public static class DependencyInjection
         services.AddScoped<Videos.VideoPlayback>();
         services.AddSingleton<Videos.HlsQueue>();
         services.AddSingleton<Videos.StreamTokens>();
+        services.Configure<Videos.MediaWatchOptions>(configuration.GetSection(Videos.MediaWatchOptions.SectionName));
+        services.AddSingleton<Videos.MediaWatch>();
         services.AddScoped<Videos.HlsTranscoder>();
         services.AddHostedService<Videos.HlsWorker>();
         services.AddScoped<AqlamAcademy.Application.Features.Teacher.Videos.IVideoLibrary, Videos.VideoLibrary>();

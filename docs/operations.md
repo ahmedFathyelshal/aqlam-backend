@@ -101,6 +101,14 @@ Honest limits: this stops saving the video with a right-click or a download mana
 
 Attachments are hosted in the same storage as videos (keys under `files/{org}/`), migration `AddHostedFiles`. A teacher uploads in three steps (`POST /api/orgs/{org}/videos/files`, send to the returned address, `POST .../videos/{id}/complete`) and attaches the file to a lesson resource. Allowed: PDF, Word, PowerPoint, Excel, PNG, JPG, plain text (no HTML, SVG or archives); limit `Videos__MaxFileMegabytes` (default 100). Students never see the storage address: opening an unlocked lesson makes a link that expires after `Videos__FileLinkMinutes` (default 30); a resource marked downloadable is saved under its name, a view-only one is shown in the browser. Free-preview lessons show visitors no hosted file. A file in use by a lesson cannot be deleted. Limits of this protection: a signed link works for anyone holding it until it expires, and a student who can view a file can save it; this stops public sharing of permanent links, not copying by an enrolled student.
 
+### Shared accounts and lesson copying
+
+Platform admins read these in the admin console, Audit tab (type a prefix in the action filter: `session` or `media`). Nothing is blocked automatically; a person decides.
+
+- **Devices per account:** `JwtSettings__MaxDevices` (default 2). A new sign-in beyond the limit ends the oldest session and writes `session.evicted` (with both addresses). `JwtSettings__SharedAccountEvictionsPerDay` (default 3) such evictions in 24 hours write `session.shared-account`, at most once a day per account.
+- **Video watch:** each time a player fetches a stream key, `MediaWatch` notes the account and address. Settings section `MediaWatch`: `MaxAddressesPerDay` (default 4) writes `media.shared-account`; `MaxVideosPerHour` (default 15) writes `media.bulk-access`; a token fetching its key past the limit writes `media.key-replay`. Each kind is written once per account per day. `MediaWatch__Enabled=false` turns it off.
+- **Limits:** counters are kept in memory, so a restart forgets them and a second API server would count separately. Attachments are not counted (their links go straight to storage). An address seen is the connection address: behind a proxy set `ForwardedHeaders__Enabled=true` or every viewer looks like the proxy.
+
 ## 4c. AI tutor (Al-Musa'id)
 
 Teachers switch it on per course (AI tab). With the defaults it needs nothing: it answers from the course's lesson text with the built-in matcher and refuses what the lessons do not cover. To let Claude word the answers set `AiTutor__Provider=Anthropic` and `AiTutor__ApiKey=<key>` (optionally `AiTutor__Model`). Only the few matching passages and the question are sent; if the service is slow (over `TimeoutSeconds`) or down, the built-in answer is used. Each question is stored with its token counts in `Learning.AiQueries` for cost tracking.

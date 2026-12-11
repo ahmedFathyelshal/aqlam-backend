@@ -14,7 +14,7 @@ namespace AqlamAcademy.Api.Controllers.Media;
 [ApiController]
 [Route("api/media")]
 [AllowAnonymous]
-public class MediaController(IServiceProvider services, IOptions<VideoOptions> options, IVideoStorage videoStorage, StreamTokens streamTokens, Microsoft.Extensions.Caching.Memory.IMemoryCache cache) : ControllerBase
+public class MediaController(IServiceProvider services, IOptions<VideoOptions> options, IVideoStorage videoStorage, StreamTokens streamTokens, Microsoft.Extensions.Caching.Memory.IMemoryCache cache, MediaWatch watch) : ControllerBase
 {
     private LocalVideoStorage? Storage => services.GetService(typeof(LocalVideoStorage)) as LocalVideoStorage;
 
@@ -87,15 +87,20 @@ public class MediaController(IServiceProvider services, IOptions<VideoOptions> o
 
     /// <summary>The AES key of a stream. A token fetches it a few times at most: a player needs it once.</summary>
     [HttpGet("hls/{token}/key")]
-    public IActionResult Key(string token)
+    public async Task<IActionResult> Key(string token, CancellationToken cancellationToken)
     {
         var grant = streamTokens.Read(token);
         if (grant is null)
             return NotFound();
         var counter = "hls-key:" + System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)).Aggregate("", (s, b) => s + b.ToString("x2"));
         var used = cache.GetOrCreate(counter, e => { e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(options.Value.StreamMinutes); return new int[1]; })!;
+        var address = HttpContext.Connection.RemoteIpAddress?.ToString();
         if (Interlocked.Increment(ref used[0]) > options.Value.MaxKeyFetchesPerToken)
+        {
+            await watch.KeyReplayAsync(grant.ViewerId, grant.Prefix, address, cancellationToken);
             return StatusCode(StatusCodes.Status429TooManyRequests);
+        }
+        await watch.OpenedAsync(grant.ViewerId, grant.Prefix, address, cancellationToken);
         Response.Headers.CacheControl = "private, no-store";
         return File(grant.Key, "application/octet-stream");
     }
