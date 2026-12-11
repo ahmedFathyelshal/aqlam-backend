@@ -6,7 +6,8 @@ using AqlamAcademy.Domain.Learning;
 
 namespace AqlamAcademy.Infrastructure.Persistence.Ai;
 
-public sealed record Passage(Guid LessonId, string LessonTitle, int Position, string Text, HashSet<string> Tokens);
+/// <summary><paramref name="Header"/> is the lesson title and summary a first passage starts with; they help matching but are not part of an answer.</summary>
+public sealed record Passage(Guid LessonId, string LessonTitle, int Position, string Text, HashSet<string> Tokens, string? Header = null);
 
 public sealed record Retrieval(IReadOnlyList<Passage> Passages, double Coverage);
 
@@ -30,11 +31,12 @@ public static partial class KnowledgeBase
         var passages = new List<Passage>();
         foreach (var lesson in LessonAccess.VisibleLessons(course).Where(isOpen))
         {
-            var text = string.Join("\n", new[] { lesson.Title, lesson.Summary, Plain(lesson.Content), AttachedFiles(lesson) }
+            var header = string.Join("\n", new[] { lesson.Title, lesson.Summary }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            var text = string.Join("\n", new[] { header, Plain(lesson.Content), AttachedFiles(lesson) }
                 .Where(part => !string.IsNullOrWhiteSpace(part)));
             var position = 0;
             foreach (var piece in Split(text))
-                passages.Add(new Passage(lesson.Id, lesson.Title, position++, piece, Tokenize(piece)));
+                passages.Add(new Passage(lesson.Id, lesson.Title, position, piece, Tokenize(piece), position++ == 0 ? header : null));
         }
         return passages;
     }

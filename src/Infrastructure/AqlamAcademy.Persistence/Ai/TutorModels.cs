@@ -18,7 +18,19 @@ public sealed class LocalTutorModel
     public TutorReply Answer(Retrieval found, int maxChars)
     {
         var best = found.Passages.FirstOrDefault();
-        return new TutorReply(best is null ? string.Empty : Shorten(best.Text, Math.Max(100, maxChars)), Name, 0, 0);
+        return new TutorReply(best is null ? string.Empty : Shorten(Body(best), Math.Max(100, maxChars)), Name, 0, 0);
+    }
+
+    /// <summary>The passage without the lesson title and summary it may start with; the whole passage if nothing else is left.</summary>
+    private static string Body(Passage passage)
+    {
+        if (passage.Header is { Length: > 0 } header && passage.Text.StartsWith(header, StringComparison.Ordinal))
+        {
+            var rest = passage.Text[header.Length..].Trim();
+            if (rest.Length > 0)
+                return rest;
+        }
+        return passage.Text;
     }
 
     private static string Shorten(string text, int max)

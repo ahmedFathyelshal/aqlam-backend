@@ -61,6 +61,8 @@ public class AiTutorTests(ApiFactory factory)
         var answer = await Data(await student.PostAsJsonAsync(ask, Q("What is the formula for resistance?")));
         Assert.False(answer.GetProperty("refused").GetBoolean());
         Assert.Contains("R = V / I", answer.GetProperty("answer").GetString());
+        // The title and summary help matching but are not part of the answer text.
+        Assert.DoesNotContain("Voltage, current and resistance.", answer.GetProperty("answer").GetString());
         Assert.Equal("Ohm's law", answer.GetProperty("sources")[0].GetProperty("lessonTitle").GetString());
         Assert.Equal(2, answer.GetProperty("remainingToday").GetInt32());
 
