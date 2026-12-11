@@ -20,6 +20,11 @@ public class VideosController(IVideoLibrary videos) : ControllerBase
     public async Task<IActionResult> Begin([FromBody] BeginUploadRequest body, CancellationToken cancellationToken) =>
         ToActionResult(await videos.BeginUploadAsync(body.FileName ?? "video", body.ContentType ?? string.Empty, body.SizeBytes, cancellationToken));
 
+    /// <summary>Lesson attachments (PDF, Office, images) use the same three steps; confirm with the same complete address.</summary>
+    [HttpPost("files")]
+    public async Task<IActionResult> BeginFile([FromBody] BeginUploadRequest body, CancellationToken cancellationToken) =>
+        ToActionResult(await videos.BeginFileUploadAsync(body.FileName ?? "file", body.ContentType ?? string.Empty, body.SizeBytes, cancellationToken));
+
     [HttpPost("{id:guid}/complete")]
     public async Task<IActionResult> Complete(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await videos.CompleteAsync(id, cancellationToken));

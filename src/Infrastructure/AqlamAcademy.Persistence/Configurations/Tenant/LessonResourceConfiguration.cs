@@ -20,6 +20,7 @@ public class LessonResourceConfiguration : IEntityTypeConfiguration<LessonResour
 
         builder.Property(x => x.DisplayName).IsRequired().HasMaxLength(150);
         builder.Property(x => x.ResourceUrl).IsRequired();
+        builder.HasIndex(x => x.FileAssetId);
 
         // The relationship is already configured from the Lesson side, 
         // but it is perfectly fine to configure it here explicitly as well.

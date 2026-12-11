@@ -19,6 +19,9 @@ namespace AqlamAcademy.Domain.Courses
         [Required]
         public string ResourceUrl { get; set; } = string.Empty; // S3 / Bunny.net storage link
 
+        /// <summary>When set, the file is hosted by the platform (a VideoAsset of kind File) and ResourceUrl is empty.</summary>
+        public Guid? FileAssetId { get; set; }
+
         public ResourceType Type { get; set; }
 
         public bool IsDownloadable { get; set; } = true; // Security rule flag

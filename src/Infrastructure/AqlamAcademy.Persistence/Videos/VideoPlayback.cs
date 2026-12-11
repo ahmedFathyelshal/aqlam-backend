@@ -15,4 +15,11 @@ public class VideoPlayback(IVideoStorage storage, IOptions<VideoOptions> options
         var asset = await tenant.VideoAssets.AsNoTracking().FirstOrDefaultAsync(v => v.Id == id && v.Status == VideoStatus.Ready, cancellationToken);
         return asset is null ? null : storage.CreatePlaybackUrl(asset.StorageKey, asset.ContentType, TimeSpan.FromMinutes(options.Value.PlaybackMinutes));
     }
+
+    /// <summary>A short-lived link to a lesson attachment; saved under its name when the teacher allows downloads, shown in place otherwise.</summary>
+    public async Task<string?> FileUrlAsync(TenantDbContext tenant, Guid fileAssetId, bool downloadable, CancellationToken cancellationToken)
+    {
+        var asset = await tenant.VideoAssets.AsNoTracking().FirstOrDefaultAsync(v => v.Id == fileAssetId && v.Kind == MediaKind.File && v.Status == VideoStatus.Ready, cancellationToken);
+        return asset is null ? null : storage.CreatePlaybackUrl(asset.StorageKey, asset.ContentType, TimeSpan.FromMinutes(options.Value.FileLinkMinutes), downloadable ? asset.FileName : null);
+    }
 }

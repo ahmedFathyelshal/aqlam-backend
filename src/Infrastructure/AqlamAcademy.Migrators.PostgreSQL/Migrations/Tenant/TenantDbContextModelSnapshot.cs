@@ -1270,6 +1270,9 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations.Tenant
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<Guid?>("FileAssetId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
@@ -1298,6 +1301,8 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations.Tenant
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FileAssetId");
 
                     b.HasIndex("LessonId");
 
@@ -1338,6 +1343,11 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations.Tenant
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("Kind")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
 
                     b.Property<DateTime?>("LastModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");

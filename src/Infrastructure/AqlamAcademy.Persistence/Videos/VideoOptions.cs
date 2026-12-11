@@ -27,6 +27,27 @@ public class VideoOptions
     public string SecretKey { get; set; } = string.Empty;
     public string Region { get; set; } = "auto";
 
+    /// <summary>Largest lesson attachment (PDF, Office document, image).</summary>
+    public int MaxFileMegabytes { get; set; } = 100;
+    /// <summary>How long a link to an attachment works; it is made when the learner opens the lesson.</summary>
+    public int FileLinkMinutes { get; set; } = 30;
+
+    public long MaxFileBytes => MaxFileMegabytes * 1024L * 1024L;
     public long MaxBytes => MaxUploadMegabytes * 1024L * 1024L;
     public static readonly string[] AllowedTypes = ["video/mp4", "video/webm"];
+
+    /// <summary>Attachment types and the extension each is stored under. No web pages, scripts, SVG or archives.</summary>
+    public static readonly IReadOnlyDictionary<string, string> AllowedFileTypes = new Dictionary<string, string>
+    {
+        ["application/pdf"] = ".pdf",
+        ["application/msword"] = ".doc",
+        ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] = ".docx",
+        ["application/vnd.ms-powerpoint"] = ".ppt",
+        ["application/vnd.openxmlformats-officedocument.presentationml.presentation"] = ".pptx",
+        ["application/vnd.ms-excel"] = ".xls",
+        ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] = ".xlsx",
+        ["image/png"] = ".png",
+        ["image/jpeg"] = ".jpg",
+        ["text/plain"] = ".txt",
+    };
 }

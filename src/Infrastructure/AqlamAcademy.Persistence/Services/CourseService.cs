@@ -145,6 +145,15 @@ public class CourseService : ICourseService
                 return Result<CourseDraftDto>.Failure(["A selected video is missing or has not finished uploading."]);
         }
 
+        // An attachment may only be a finished file upload of this organization.
+        var wantedFiles = command.Chapters.SelectMany(c => c.Lessons ?? []).SelectMany(l => l.Resources ?? []).Where(r => r.FileAssetId is not null).Select(r => r.FileAssetId!.Value).Distinct().ToList();
+        if (wantedFiles.Count > 0)
+        {
+            var readyFiles = await _context.VideoAssets.AsNoTracking().Where(v => wantedFiles.Contains(v.Id) && v.Kind == MediaKind.File && v.Status == VideoStatus.Ready).Select(v => v.Id).ToListAsync(cancellationToken);
+            if (wantedFiles.Except(readyFiles).Any())
+                return Result<CourseDraftDto>.Failure(["A selected file is missing or has not finished uploading."]);
+        }
+
         var now = DateTime.UtcNow;
         var keptChapterIds = new HashSet<Guid>();
         var keptLessonIds = new HashSet<Guid>();
@@ -370,7 +379,8 @@ public class CourseService : ICourseService
             }
 
             resource.DisplayName = resourceInput.DisplayName.Trim();
-            resource.ResourceUrl = resourceInput.ResourceUrl.Trim();
+            resource.FileAssetId = resourceInput.FileAssetId;
+            resource.ResourceUrl = resourceInput.FileAssetId is null ? resourceInput.ResourceUrl.Trim() : string.Empty;
             resource.Type = Enum.Parse<ResourceType>(resourceInput.Type, ignoreCase: true);
             resource.IsDownloadable = resourceInput.IsDownloadable;
             resource.LastModifiedAtUtc = now;

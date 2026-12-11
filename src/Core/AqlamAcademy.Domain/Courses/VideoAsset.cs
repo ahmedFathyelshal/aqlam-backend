@@ -10,6 +10,13 @@ public enum VideoStatus
     Ready = 2
 }
 
+/// <summary>What a stored media object is. Files (PDF, Office, images) are lesson attachments hosted by the platform.</summary>
+public enum MediaKind
+{
+    Video = 1,
+    File = 2
+}
+
 /// <summary>
 /// A video file uploaded by the organization and stored in the platform's object storage (not on a third-party site).
 /// A lesson points at it by id; students never see the storage address, only short-lived signed links.
@@ -24,4 +31,6 @@ public class VideoAsset : BaseEntity
     public string StorageKey { get; set; } = string.Empty;
     public VideoStatus Status { get; set; } = VideoStatus.Uploading;
     public Guid UploadedByUserId { get; set; }
+    /// <summary>Video by default; File for a lesson attachment (same storage, same signed links).</summary>
+    public MediaKind Kind { get; set; } = MediaKind.Video;
 }

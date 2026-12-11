@@ -63,6 +63,9 @@ public record LessonResourceDto
     public string ResourceUrl { get; init; } = string.Empty;
     public string Type { get; init; } = nameof(ResourceType.File);
     public bool IsDownloadable { get; init; } = true;
+    /// <summary>Set when the file is hosted by the platform (teachers see its id; learners only get a signed link in ResourceUrl).</summary>
+    public Guid? FileAssetId { get; init; }
+    public bool IsHosted { get; init; }
 }
 
 /// <summary>One row of the organization's course list (teacher dashboard).</summary>

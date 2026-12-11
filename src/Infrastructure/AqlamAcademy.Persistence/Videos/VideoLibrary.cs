@@ -54,6 +54,29 @@ public class VideoLibrary(
         return Result<VideoUploadDto>.Success(new VideoUploadDto(asset.Id, target.Method, target.Url, target.Headers, _options.MaxBytes));
     }
 
+    public async Task<Result<VideoUploadDto>> BeginFileUploadAsync(string fileName, string contentType, long sizeBytes, CancellationToken cancellationToken)
+    {
+        if (currentOrganization.OrganizationId is not { } orgId)
+            return Result<VideoUploadDto>.NotFound("Organization not found.");
+        if (storage is LocalVideoStorage && !environment.IsDevelopment() && !_options.AllowLocalStorage)
+            return Result<VideoUploadDto>.Failure(["File uploads are not set up yet on this server. Ask the platform administrator to connect storage."]);
+        contentType = contentType.Trim().ToLowerInvariant();
+        if (!VideoOptions.AllowedFileTypes.TryGetValue(contentType, out var extension))
+            return Result<VideoUploadDto>.Failure(["Upload a PDF, Word, PowerPoint or Excel document, an image (PNG or JPG) or a text file."]);
+        if (sizeBytes <= 0)
+            return Result<VideoUploadDto>.Failure(["The file is empty."]);
+        if (sizeBytes > _options.MaxFileBytes)
+            return Result<VideoUploadDto>.Failure([$"The file is larger than the {_options.MaxFileMegabytes} MB limit."]);
+
+        var asset = new VideoAsset { FileName = CleanName(fileName), ContentType = contentType, SizeBytes = sizeBytes, UploadedByUserId = currentUser.UserId, Kind = MediaKind.File };
+        asset.StorageKey = $"files/{orgId:N}/{asset.Id:N}{extension}";
+        tenant.VideoAssets.Add(asset);
+        await tenant.SaveChangesAsync(cancellationToken);
+
+        var target = storage.CreateUploadTarget(asset.StorageKey, contentType, sizeBytes, TimeSpan.FromMinutes(_options.UploadMinutes));
+        return Result<VideoUploadDto>.Success(new VideoUploadDto(asset.Id, target.Method, target.Url, target.Headers, _options.MaxFileBytes));
+    }
+
     public async Task<Result<VideoDto>> CompleteAsync(Guid videoId, CancellationToken cancellationToken)
     {
         var asset = await tenant.VideoAssets.FirstOrDefaultAsync(v => v.Id == videoId, cancellationToken);
@@ -65,7 +88,7 @@ public class VideoLibrary(
         var stored = await storage.StatAsync(asset.StorageKey, cancellationToken);
         if (stored is null)
             return Result<VideoDto>.Conflict("The file has not arrived yet. Wait for the upload to finish.");
-        if (stored.SizeBytes <= 0 || stored.SizeBytes > _options.MaxBytes)
+        if (stored.SizeBytes <= 0 || stored.SizeBytes > (asset.Kind == MediaKind.File ? _options.MaxFileBytes : _options.MaxBytes))
         {
             await storage.DeleteAsync(asset.StorageKey, cancellationToken);
             return Result<VideoDto>.Failure(["The uploaded file is empty or too large."]);
@@ -75,7 +98,7 @@ public class VideoLibrary(
         asset.Status = VideoStatus.Ready;
         asset.LastModifiedAtUtc = DateTime.UtcNow;
         await tenant.SaveChangesAsync(cancellationToken);
-        await audit.WriteAsync("video.upload", currentUser.UserId, null, currentOrganization.OrganizationId, $"Uploaded video {asset.FileName} ({asset.SizeBytes} bytes).", cancellationToken);
+        await audit.WriteAsync(asset.Kind == MediaKind.File ? "file.upload" : "video.upload", currentUser.UserId, null, currentOrganization.OrganizationId, $"Uploaded {asset.Kind.ToString().ToLowerInvariant()} {asset.FileName} ({asset.SizeBytes} bytes).", cancellationToken);
         return Result<VideoDto>.Success(ToDto(asset));
     }
 
@@ -92,6 +115,8 @@ public class VideoLibrary(
             return Result<bool>.NotFound("Video not found.");
         if (await tenant.CourseLessons.AnyAsync(l => l.VideoAssetId == videoId, cancellationToken))
             return Result<bool>.Conflict("This video is used by a lesson. Remove it from the lesson first.");
+        if (await tenant.LessonResources.AnyAsync(r => r.FileAssetId == videoId, cancellationToken))
+            return Result<bool>.Conflict("This file is attached to a lesson. Remove it from the lesson first.");
 
         await storage.DeleteAsync(asset.StorageKey, cancellationToken);
         tenant.VideoAssets.Remove(asset);

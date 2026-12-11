@@ -89,6 +89,10 @@ rules to allow your site's origin with methods `PUT` and `GET`, the header `Cont
 `Content-Range` and `Accept-Ranges`. Keep the bucket private: students never get the bucket address, only signed links.
 
 The viewer's-name overlay discourages sharing recordings; it does not stop a determined person from screen-recording.
+### Lesson attachments (PDF, Office, images)
+
+Attachments are hosted in the same storage as videos (keys under `files/{org}/`), migration `AddHostedFiles`. A teacher uploads in three steps (`POST /api/orgs/{org}/videos/files`, send to the returned address, `POST .../videos/{id}/complete`) and attaches the file to a lesson resource. Allowed: PDF, Word, PowerPoint, Excel, PNG, JPG, plain text (no HTML, SVG or archives); limit `Videos__MaxFileMegabytes` (default 100). Students never see the storage address: opening an unlocked lesson makes a link that expires after `Videos__FileLinkMinutes` (default 30); a resource marked downloadable is saved under its name, a view-only one is shown in the browser. Free-preview lessons show visitors no hosted file. A file in use by a lesson cannot be deleted. Limits of this protection: a signed link works for anyone holding it until it expires, and a student who can view a file can save it; this stops public sharing of permanent links, not copying by an enrolled student.
+
 ## 4c. AI tutor (Al-Musa'id)
 
 Teachers switch it on per course (AI tab). With the defaults it needs nothing: it answers from the course's lesson text with the built-in matcher and refuses what the lessons do not cover. To let Claude word the answers set `AiTutor__Provider=Anthropic` and `AiTutor__ApiKey=<key>` (optionally `AiTutor__Model`). Only the few matching passages and the question are sent; if the service is slow (over `TimeoutSeconds`) or down, the built-in answer is used. Each question is stored with its token counts in `Learning.AiQueries` for cost tracking.

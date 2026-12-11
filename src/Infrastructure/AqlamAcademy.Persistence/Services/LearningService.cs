@@ -210,6 +210,12 @@ public class LearningService : ILearningService
             watermark = $"{name} · {_currentUser.UserId.ToString("N")[..8]}";
         }
 
+        // Attachments hosted by the platform get a short-lived link made now, after the access checks above.
+        var resourceLinks = new Dictionary<Guid, string>();
+        foreach (var r in lesson.Resources.Where(r => r.FileAssetId is not null))
+            if (await _videos.FileUrlAsync(_tenant, r.FileAssetId!.Value, r.IsDownloadable, cancellationToken) is { } link)
+                resourceLinks[r.Id] = link;
+
         return Result<LessonContentDto>.Success(new LessonContentDto(
             lesson.Id, course.Id, lesson.Title, lesson.Type.ToString(), lesson.DurationInMinutes,
             hostedUrl ?? lesson.VideoUrl, lesson.Summary, lesson.Content,
@@ -217,7 +223,8 @@ public class LearningService : ILearningService
             {
                 Id = r.Id,
                 DisplayName = r.DisplayName,
-                ResourceUrl = r.ResourceUrl,
+                ResourceUrl = resourceLinks.GetValueOrDefault(r.Id, r.FileAssetId is null ? r.ResourceUrl : string.Empty),
+                IsHosted = r.FileAssetId is not null,
                 Type = r.Type.ToString(),
                 IsDownloadable = r.IsDownloadable
             }).ToList(),

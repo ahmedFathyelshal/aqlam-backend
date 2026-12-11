@@ -32,8 +32,8 @@ public class LocalVideoStorage : IVideoStorage
         return Task.FromResult(file.Exists ? new StoredObject(file.Length) : null);
     }
 
-    public string CreatePlaybackUrl(string key, string contentType, TimeSpan lifetime) =>
-        $"/api/media/play/{Token(PlayPurpose, key, contentType, lifetime)}";
+    public string CreatePlaybackUrl(string key, string contentType, TimeSpan lifetime, string? attachmentName = null) =>
+        $"/api/media/play/{Token(PlayPurpose, key, contentType, lifetime, attachmentName)}";
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
@@ -44,13 +44,13 @@ public class LocalVideoStorage : IVideoStorage
     }
 
     /// <summary>Reads a token made by this storage; null when it is invalid, expired or for another purpose.</summary>
-    public (string Key, string ContentType)? Read(string purpose, string token)
+    public (string Key, string ContentType, string? AttachmentName)? Read(string purpose, string token)
     {
         try
         {
             var payload = _protection.CreateProtector(purpose).ToTimeLimitedDataProtector().Unprotect(token);
-            var parts = payload.Split('|', 2);
-            return parts.Length == 2 ? (parts[0], parts[1]) : null;
+            var parts = payload.Split('|', 3);
+            return parts.Length >= 2 ? (parts[0], parts[1], parts.Length == 3 && parts[2].Length > 0 ? parts[2] : null) : null;
         }
         catch (System.Security.Cryptography.CryptographicException)
         {
@@ -71,6 +71,6 @@ public class LocalVideoStorage : IVideoStorage
         return full;
     }
 
-    private string Token(string purpose, string key, string contentType, TimeSpan lifetime) =>
-        Uri.EscapeDataString(_protection.CreateProtector(purpose).ToTimeLimitedDataProtector().Protect($"{key}|{contentType}", lifetime));
+    private string Token(string purpose, string key, string contentType, TimeSpan lifetime, string? attachmentName = null) =>
+        Uri.EscapeDataString(_protection.CreateProtector(purpose).ToTimeLimitedDataProtector().Protect($"{key}|{contentType}|{attachmentName}", lifetime));
 }

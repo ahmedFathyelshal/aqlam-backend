@@ -35,7 +35,7 @@ public record SyncLessonInput(
     bool RequirePreviousLessonCompletion,
     IReadOnlyList<SyncResourceInput>? Resources);
 
-public record SyncResourceInput(Guid? Id, string DisplayName, string ResourceUrl, string Type, bool IsDownloadable = true);
+public record SyncResourceInput(Guid? Id, string DisplayName, string ResourceUrl, string Type, bool IsDownloadable = true, Guid? FileAssetId = null);
 
 public class SyncCurriculumCommandValidator : AbstractValidator<SyncCurriculumCommand>
 {
@@ -72,7 +72,8 @@ public class SyncCurriculumCommandValidator : AbstractValidator<SyncCurriculumCo
                 lesson.RuleForEach(l => l.Resources).ChildRules(resource =>
                 {
                     resource.RuleFor(r => r.DisplayName).NotEmpty().MaximumLength(150);
-                    resource.RuleFor(r => r.ResourceUrl).NotEmpty().MaximumLength(2000);
+                    resource.RuleFor(r => r.ResourceUrl).NotEmpty().When(r => r.FileAssetId is null).WithMessage("Add a link or upload a file.");
+                    resource.RuleFor(r => r.ResourceUrl).MaximumLength(2000);
                     resource.RuleFor(r => r.Type).Must(t => Enum.TryParse<ResourceType>(t, true, out _))
                         .WithMessage("'{PropertyValue}' is not a valid resource type.");
                 });

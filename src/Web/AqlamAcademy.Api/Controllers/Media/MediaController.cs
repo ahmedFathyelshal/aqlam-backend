@@ -61,6 +61,7 @@ public class MediaController(IServiceProvider services, IOptions<VideoOptions> o
         if (!System.IO.File.Exists(path))
             return NotFound();
         Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.ContentDisposition = ContentDispositions.For(grant.Value.AttachmentName);
         Response.Headers.XContentTypeOptions = "nosniff";
         return PhysicalFile(path, grant.Value.ContentType, enableRangeProcessing: true);
     }

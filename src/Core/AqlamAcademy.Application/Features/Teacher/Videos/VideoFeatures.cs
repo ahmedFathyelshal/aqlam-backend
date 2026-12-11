@@ -17,7 +17,8 @@ public interface IVideoStorage
     /// <summary>Null when nothing was uploaded under that key.</summary>
     Task<StoredObject?> StatAsync(string key, CancellationToken cancellationToken);
     /// <summary>A short-lived address a signed-in learner plays the video from (supports seeking).</summary>
-    string CreatePlaybackUrl(string key, string contentType, TimeSpan lifetime);
+    /// <summary>With <paramref name="attachmentName"/> the browser saves the file under that name; without it, it shows it in place.</summary>
+    string CreatePlaybackUrl(string key, string contentType, TimeSpan lifetime, string? attachmentName = null);
     Task DeleteAsync(string key, CancellationToken cancellationToken);
 }
 
@@ -27,6 +28,8 @@ public record VideoUploadTarget(string Method, string Url, IReadOnlyDictionary<s
 public interface IVideoLibrary
 {
     Task<Result<VideoUploadDto>> BeginUploadAsync(string fileName, string contentType, long sizeBytes, CancellationToken cancellationToken);
+    /// <summary>Starts the upload of a lesson attachment (PDF, Office document or image).</summary>
+    Task<Result<VideoUploadDto>> BeginFileUploadAsync(string fileName, string contentType, long sizeBytes, CancellationToken cancellationToken);
     Task<Result<VideoDto>> CompleteAsync(Guid videoId, CancellationToken cancellationToken);
     Task<Result<VideoDto>> GetAsync(Guid videoId, CancellationToken cancellationToken);
     /// <summary>Removes an unused video (one no lesson points at) from the library and the storage.</summary>

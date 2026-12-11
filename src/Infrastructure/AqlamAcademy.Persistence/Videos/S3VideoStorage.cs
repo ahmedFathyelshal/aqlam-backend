@@ -54,14 +54,14 @@ public sealed class S3VideoStorage : IVideoStorage, IDisposable
         }
     }
 
-    public string CreatePlaybackUrl(string key, string contentType, TimeSpan lifetime) =>
+    public string CreatePlaybackUrl(string key, string contentType, TimeSpan lifetime, string? attachmentName = null) =>
         _client.GetPreSignedURL(new GetPreSignedUrlRequest
         {
             BucketName = _bucket,
             Key = key,
             Verb = HttpVerb.GET,
             Expires = DateTime.UtcNow.Add(lifetime),
-            ResponseHeaderOverrides = new ResponseHeaderOverrides { ContentType = contentType, ContentDisposition = "inline" },
+            ResponseHeaderOverrides = new ResponseHeaderOverrides { ContentType = contentType, ContentDisposition = ContentDispositions.For(attachmentName) },
         });
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken) => _client.DeleteObjectAsync(_bucket, key, cancellationToken);
