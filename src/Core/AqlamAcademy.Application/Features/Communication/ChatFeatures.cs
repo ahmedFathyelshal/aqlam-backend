@@ -6,6 +6,7 @@ public record ChatConversationDto(
     Guid Id,
     Guid OrganizationId,
     string OrganizationName,
+    string OrganizationSlug,
     Guid OtherUserId,
     string OtherName,
     string OtherRole,
@@ -21,6 +22,15 @@ public record ChatMessageDto(Guid Id, Guid SenderUserId, bool Mine, string? Body
 public record ChatThreadDto(ChatConversationDto Conversation, IReadOnlyList<ChatMessageDto> Messages);
 
 public record ChatOrganizationDto(Guid Id, string Name);
+
+/// <summary>Status: Ready (Text is a draft), NoQuestion, NoCourses (no enrolled course has the helper on), NotCovered.</summary>
+public record ChatSuggestionDto(string Status, string? Text, IReadOnlyList<string> Sources, string Provider);
+
+/// <summary>A draft reply for staff, worded only from the teacher's own lessons. It is never sent by itself.</summary>
+public interface IChatSuggestionService
+{
+    Task<Result<ChatSuggestionDto>> SuggestAsync(Guid conversationId, CancellationToken cancellationToken);
+}
 
 public record ChatContactDto(Guid UserId, string Name, string Role);
 

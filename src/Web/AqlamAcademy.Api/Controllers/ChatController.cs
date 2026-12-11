@@ -10,7 +10,7 @@ namespace AqlamAcademy.Api.Controllers;
 /// <summary>Chat between staff, students and parents of an organization, plus the moderators' report queue.</summary>
 [ApiController]
 [Authorize]
-public class ChatController(IChatService chat, IChatModerationService moderation) : ControllerBase
+public class ChatController(IChatService chat, IChatModerationService moderation, IChatSuggestionService suggestions) : ControllerBase
 {
     [HttpGet("api/chat/conversations")]
     public async Task<IActionResult> Inbox(CancellationToken ct) => Ok(Result<ChatInboxDto>.Success(await chat.InboxAsync(ct)));
@@ -33,6 +33,10 @@ public class ChatController(IChatService chat, IChatModerationService moderation
 
     [HttpPost("api/chat/conversations/{id:guid}/messages")]
     public async Task<IActionResult> Send(Guid id, [FromBody] SendChatMessageRequest request, CancellationToken ct) => Respond(await chat.SendAsync(id, request.Body, ct));
+
+    /// <summary>Staff only. Needs the school in the route because it reads that school's lessons.</summary>
+    [HttpPost("api/orgs/{org}/chat/conversations/{id:guid}/suggest-reply")]
+    public async Task<IActionResult> Suggest(Guid id, CancellationToken ct) => Respond(await suggestions.SuggestAsync(id, ct));
 
     [HttpPost("api/chat/messages/{id:guid}/report")]
     public async Task<IActionResult> Report(Guid id, [FromBody] ReportChatMessageRequest request, CancellationToken ct) => Respond(await chat.ReportAsync(id, request.Reason, ct));

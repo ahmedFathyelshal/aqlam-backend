@@ -127,6 +127,58 @@ public class ChatTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.TooManyRequests, (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "one more" })).StatusCode);
     }
 
+    [Fact]
+    public async Task Staff_get_a_draft_reply_from_their_own_lessons_only_when_the_helper_is_on_and_the_lessons_cover_it()
+    {
+        var (teacher, org) = await TeacherWithPersonalOrgAsync(factory, "chai");
+        var orgId = await OrgIdAsync(teacher, org);
+        var teacherId = await IdAsync(teacher);
+        var courseId = await CreateDraftAsync(teacher, org);
+        await MakePublishableAsync(teacher, org, courseId);
+        var version = (await GetDraftAsync(teacher, org, courseId)).GetProperty("curriculumVersion").GetInt32();
+        (await SyncAsync(teacher, org, courseId, version, [new
+        {
+            title = "Unit 1",
+            lessons = new object[]
+            {
+                new
+                {
+                    title = "Ohm's law", type = "Article", isPublished = true, isFreePreview = false, unlockDaysAfterEnrollment = 0, requirePreviousLessonCompletion = false,
+                    summary = "Voltage, current and resistance.",
+                    content = "<p>Resistance equals voltage divided by current. The formula is R = V / I and it is measured in ohms.</p>"
+                }
+            }
+        }])).EnsureSuccessStatusCode();
+        (await teacher.PutAsJsonAsync($"/api/orgs/{org}/courses/{courseId}/status", new { status = "Published" })).EnsureSuccessStatusCode();
+        (await teacher.PutAsJsonAsync($"/api/orgs/{org}/courses/{courseId}/visibility", new { visibility = "Public" })).EnsureSuccessStatusCode();
+        var student = await JoinedStudentAsync(org, courseId, "chais");
+
+        var id = (await Data(await student.PostAsJsonAsync("/api/chat/conversations", new { organizationId = orgId, userId = teacherId }))).GetProperty("id").GetString();
+        var suggest = $"/api/orgs/{org}/chat/conversations/{id}/suggest-reply";
+
+        // Nothing to answer yet; students can't ask for drafts.
+        Assert.Equal("NoQuestion", (await Data(await teacher.PostAsync(suggest, null))).GetProperty("status").GetString());
+        Assert.False((await student.PostAsync(suggest, null)).IsSuccessStatusCode);
+
+        (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "What is the formula for resistance?" })).EnsureSuccessStatusCode();
+        // Helper off for the course: the lessons are not read.
+        Assert.Equal("NoCourses", (await Data(await teacher.PostAsync(suggest, null))).GetProperty("status").GetString());
+
+        (await teacher.PutAsJsonAsync($"/api/orgs/{org}/courses/{courseId}/ai-settings", new { isEnabled = true, dailyQueryLimit = 5 })).EnsureSuccessStatusCode();
+        var draft = await Data(await teacher.PostAsync(suggest, null));
+        Assert.Equal("Ready", draft.GetProperty("status").GetString());
+        Assert.Contains("R = V / I", draft.GetProperty("text").GetString());
+        Assert.Equal("Ohm's law", draft.GetProperty("sources")[0].GetString());
+        // Nothing was sent by itself.
+        Assert.Single((await Data(await student.GetAsync($"/api/chat/conversations/{id}"))).GetProperty("messages").EnumerateArray());
+
+        // A question the lessons do not cover gets no draft.
+        (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "Who won the world cup in history?" })).EnsureSuccessStatusCode();
+        var none = await Data(await teacher.PostAsync(suggest, null));
+        Assert.Equal("NotCovered", none.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, none.GetProperty("text").ValueKind);
+    }
+
     private async Task<HttpClient> JoinedStudentAsync(string org, string courseId, string prefix)
     {
         var student = factory.CreateBrowserClient();

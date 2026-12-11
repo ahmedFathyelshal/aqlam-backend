@@ -10,20 +10,19 @@ namespace AqlamAcademy.Infrastructure.Persistence.Services;
 /// <summary>
 /// One-to-one chat inside an organization. Rules: both people are active members; at least one is staff (so
 /// students never write to students, parents never to parents or students); a student may always write to staff, a
-/// parent only while linked to a child of the organization; at most <see cref="BurstLimit"/> messages in
-/// <see cref="BurstWindow"/>. Messages are never edited or deleted; participants can report, moderators can hide.
+/// parent only while linked to a child of the organization; at most <see cref="ChatOptions.MessagesPerWindow"/> messages in
+/// <see cref="ChatOptions.WindowMinutes"/> minutes. Messages are never edited or deleted; participants can report, moderators can hide.
 /// </summary>
 public class ChatService(
     ApplicationDbContext platform,
     ICurrentUserService currentUser,
     IAuditLog audit,
-    INotifier notifier) : IChatService, IChatModerationService
+    INotifier notifier,
+    Microsoft.Extensions.Options.IOptions<ChatOptions> options) : IChatService, IChatModerationService
 {
     public const OrganizationRole StaffRoles = OrganizationRole.Owner | OrganizationRole.Admin | OrganizationRole.AcademicCoordinator
                                                | OrganizationRole.Teacher | OrganizationRole.Assistant;
 
-    private const int BurstLimit = 20;
-    private static readonly TimeSpan BurstWindow = TimeSpan.FromMinutes(5);
     private const int ThreadPageSize = 100;
     private const int InboxSize = 100;
     private const int ContactsPageSize = 30;
@@ -77,7 +76,7 @@ public class ChatService(
         var users = await platform.Users.AsNoTracking().Where(u => otherIds.Contains(u.Id))
             .Select(u => new { u.Id, u.FullName, u.UserName }).ToDictionaryAsync(u => u.Id, cancellationToken);
         var orgs = await platform.Organizations.AsNoTracking().Where(o => orgIds.Contains(o.Id))
-            .Select(o => new { o.Id, o.Name }).ToDictionaryAsync(o => o.Id, o => o.Name, cancellationToken);
+            .Select(o => new { o.Id, o.Name, o.Slug }).ToDictionaryAsync(o => o.Id, cancellationToken);
         var roles = await platform.Memberships.AsNoTracking()
             .Where(m => orgIds.Contains(m.OrganizationId) && otherIds.Contains(m.UserId))
             .Select(m => new { m.OrganizationId, m.UserId, m.Roles }).ToListAsync(cancellationToken);
@@ -87,7 +86,7 @@ public class ChatService(
             var other = c.Other(me);
             var name = users.TryGetValue(other, out var u) ? (string.IsNullOrWhiteSpace(u.FullName) ? u.UserName ?? string.Empty : u.FullName) : string.Empty;
             var role = roles.FirstOrDefault(r => r.OrganizationId == c.OrganizationId && r.UserId == other)?.Roles ?? OrganizationRole.None;
-            return new ChatConversationDto(c.Id, c.OrganizationId, orgs.GetValueOrDefault(c.OrganizationId, string.Empty), other, name, RoleLabel(role),
+            return new ChatConversationDto(c.Id, c.OrganizationId, orgs.TryGetValue(c.OrganizationId, out var org) ? org.Name : string.Empty, org?.Slug ?? string.Empty, other, name, RoleLabel(role),
                 c.LastMessagePreview, c.LastMessageAtUtc, c.LastSenderUserId == me, unread.GetValueOrDefault(c.Id));
         }).ToList();
     }
@@ -255,8 +254,8 @@ public class ChatService(
             return Result<ChatMessageDto>.Failure(ResultErrorType.Forbidden, "You can't message this person any more.");
 
         var now = DateTime.UtcNow;
-        var since = now - BurstWindow;
-        if (await platform.ChatMessages.CountAsync(m => m.SenderUserId == me && m.CreatedAtUtc > since, cancellationToken) >= BurstLimit)
+        var since = now - TimeSpan.FromMinutes(Math.Max(1, options.Value.WindowMinutes));
+        if (await platform.ChatMessages.CountAsync(m => m.SenderUserId == me && m.CreatedAtUtc > since, cancellationToken) >= Math.Max(1, options.Value.MessagesPerWindow))
             return Result<ChatMessageDto>.Failure(ResultErrorType.TooManyRequests, "You are sending messages too fast. Wait a few minutes.");
 
         var otherReadAt = conversation.UserLowId == other ? conversation.LowReadAtUtc : conversation.HighReadAtUtc;

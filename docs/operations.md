@@ -100,11 +100,11 @@ One-to-one conversations inside a school or center (platform store, migration `A
 
 - both people are active members, and at least one is staff (owner, admin, coordinator, teacher, assistant); students never write to students, parents never to parents or students;
 - a student may write to any staff of the school; a parent may write only while linked to a child who is an active member of that school (a parent needs no membership of their own);
-- at most 20 messages per 5 minutes per sender; messages are 2000 characters at most and are never edited or deleted.
+- at most 20 messages per 5 minutes per sender (configurable: `Chat__MessagesPerWindow`, `Chat__WindowMinutes`); messages are 2000 characters at most and are never edited or deleted.
 
 Safeguarding: any participant can report a message they received. Platform admins see open reports in the console ("Message reports"), with the four messages before and after, and can hide the message or close the report. Hiding keeps the text in the database and shows "hidden" to both sides. Listing reports and resolving them are written to the audit trail (`chat.reports.view`, `chat.report.resolve`); filing one is `chat.report`.
 
-Delivery is by polling (the open thread every 8 seconds, the header badge every minute); push (SignalR) and email for unread messages are not built. A bell notification is raised for the first unread message of a run only. Not built: AI suggested replies for staff, attachments, group chats, a per-school off switch.
+Delivery is by polling (the open thread every 8 seconds, the header badge every minute); push (SignalR) and email for unread messages are not built. A bell notification is raised for the first unread message of a run only. Suggested replies: a staff member presses "Suggest a reply" and gets a draft worded only from the lessons of courses the student is enrolled in and whose AI helper is switched on (same engine and `AiTutor__*` settings as 4c; Claude only when a key is set, otherwise the built-in matcher). It refuses when the lessons do not cover the question, is never sent automatically, and sends only the question text out (no names). Limit `Chat__SuggestionsPerDay` (default 50). Not built: attachments, group chats, a per-school off switch.
 
 ## 5. Platform administration
 
