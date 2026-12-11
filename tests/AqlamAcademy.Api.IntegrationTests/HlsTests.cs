@@ -38,7 +38,7 @@ public class HlsTests(ApiFactory factory)
 
         var mp4 = Path.Combine(Path.GetTempPath(), $"aqlam-test-{Guid.NewGuid():N}.mp4");
         using (var make = Process.Start(new ProcessStartInfo(ffmpeg,
-                   $"-y -f lavfi -i testsrc=duration=14:size=320x240:rate=15 -f lavfi -i sine=frequency=440:duration=14 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \"{mp4}\"")
+                   $"-y -nostdin -loglevel error -f lavfi -i testsrc=duration=14:size=320x240:rate=15 -f lavfi -i sine=frequency=440:duration=14 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \"{mp4}\"")
                { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!)
         {
             await make.WaitForExitAsync();
