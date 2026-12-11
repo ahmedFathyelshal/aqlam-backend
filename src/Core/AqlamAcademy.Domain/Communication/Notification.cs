@@ -6,7 +6,8 @@ public enum NotificationType
     Absence = 2,
     Late = 3,
     Payout = 4,
-    Refund = 5
+    Refund = 5,
+    Message = 6
 }
 
 /// <summary>

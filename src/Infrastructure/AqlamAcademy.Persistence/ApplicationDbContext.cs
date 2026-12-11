@@ -46,6 +46,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<LegalAcceptance> LegalAcceptances => Set<LegalAcceptance>();
     public DbSet<DataRequest> DataRequests => Set<DataRequest>();
     public DbSet<AqlamAcademy.Domain.Communication.Notification> Notifications => Set<AqlamAcademy.Domain.Communication.Notification>();
+    public DbSet<AqlamAcademy.Domain.Communication.ChatConversation> ChatConversations => Set<AqlamAcademy.Domain.Communication.ChatConversation>();
+    public DbSet<AqlamAcademy.Domain.Communication.ChatMessage> ChatMessages => Set<AqlamAcademy.Domain.Communication.ChatMessage>();
+    public DbSet<AqlamAcademy.Domain.Communication.ChatReport> ChatReports => Set<AqlamAcademy.Domain.Communication.ChatReport>();
 
     // Marketplace (public copies of public courses and listed teachers) and money
     public DbSet<AqlamAcademy.Domain.Marketplace.MarketplaceCourse> MarketplaceCourses => Set<AqlamAcademy.Domain.Marketplace.MarketplaceCourse>();
