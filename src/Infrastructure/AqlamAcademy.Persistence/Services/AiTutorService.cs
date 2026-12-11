@@ -78,7 +78,7 @@ public partial class AiTutorService(
         var ready = resolved.Passages.Count > 0;
         if (settings is not { IsEnabled: true } || settings.DailyQueryLimit == 0 || !ready)
             return Result<AiStatusDto>.Success(new AiStatusDto(false, null, 0, 0));
-        return Result<AiStatusDto>.Success(new AiStatusDto(true, settings.WelcomeMessage, settings.DailyQueryLimit, await RemainingAsync(courseId, settings, resolved.IsPreview, cancellationToken)));
+        return Result<AiStatusDto>.Success(new AiStatusDto(true, settings.WelcomeMessage, EffectiveLimit(settings), await RemainingAsync(courseId, settings, resolved.IsPreview, cancellationToken)));
     }
 
     public async Task<Result<AiAnswerDto>> AskAsync(Guid courseId, AskTutorRequest request, CancellationToken cancellationToken)
@@ -98,7 +98,7 @@ public partial class AiTutorService(
         if (remaining <= 0)
             return Result<AiAnswerDto>.Failure(ResultErrorType.TooManyRequests, "You have used today's questions. See you tomorrow!");
 
-        var found = KnowledgeBase.Retrieve(resolved.Passages, question, request.LessonId);
+        var found = KnowledgeBase.Retrieve(resolved.Passages, question, request.LessonId, Math.Max(1, options.Value.PassagesPerQuestion));
         var query = new AiQuery { CourseId = courseId, LessonId = request.LessonId, UserId = currentUser.UserId, Question = question };
 
         if (found.Passages.Count == 0 || found.Coverage < options.Value.MinCoverage)
@@ -117,13 +117,13 @@ public partial class AiTutorService(
             }
             else
             {
-                reply ??= local.Answer(found);
+                reply ??= local.Answer(found, options.Value.MaxAnswerChars);
                 (query.Answer, query.Provider, query.InputTokens, query.OutputTokens) = (Truncate(reply.Answer, 5800), reply.Provider, reply.InputTokens, reply.OutputTokens);
             }
         }
 
         var sources = query.Refused ? [] : found.Passages.GroupBy(p => p.LessonId).Take(3)
-            .Select(g => new AiSourceDto(g.Key, g.First().LessonTitle, Truncate(g.First().Text, 160))).ToList();
+            .Select(g => new AiSourceDto(g.Key, g.First().LessonTitle, Truncate(g.First().Text, options.Value.MaxSourceChars))).ToList();
         query.SourcesJson = JsonSerializer.Serialize(sources.Select(s => new { s.LessonId, s.LessonTitle }));
         tenant.AiQueries.Add(query);
         await tenant.SaveChangesAsync(cancellationToken);
@@ -164,11 +164,14 @@ public partial class AiTutorService(
     private async Task<int> RemainingAsync(Guid courseId, CourseAiSettings settings, bool isPreview, CancellationToken cancellationToken)
     {
         if (isPreview)
-            return settings.DailyQueryLimit;
+            return EffectiveLimit(settings);
         var dayStart = DateTime.UtcNow.Date;
         var used = await tenant.AiQueries.CountAsync(q => q.CourseId == courseId && q.UserId == currentUser.UserId && q.CreatedAtUtc >= dayStart, cancellationToken);
-        return Math.Max(0, settings.DailyQueryLimit - used);
+        return Math.Max(0, EffectiveLimit(settings) - used);
     }
+
+    /// <summary>The teacher's daily limit, never above the platform ceiling.</summary>
+    private int EffectiveLimit(CourseAiSettings settings) => Math.Min(settings.DailyQueryLimit, Math.Max(1, options.Value.MaxQuestionsPerDay));
 
     private async Task<AiSettingsDto> ToDtoAsync(Domain.Courses.Course course, CancellationToken cancellationToken)
     {

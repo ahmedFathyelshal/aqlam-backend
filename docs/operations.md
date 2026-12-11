@@ -114,6 +114,10 @@ Platform admins read these in the admin console, Audit tab (type a prefix in the
 Teachers switch it on per course (AI tab). With the defaults it needs nothing: it answers from the course's lesson text with the built-in matcher and refuses what the lessons do not cover. To let Claude word the answers set `AiTutor__Provider=Anthropic` and `AiTutor__ApiKey=<key>` (optionally `AiTutor__Model`). Only the few matching passages and the question are sent; if the service is slow (over `TimeoutSeconds`) or down, the built-in answer is used. Each question is stored with its token counts in `Learning.AiQueries` for cost tracking.
 
 
+### AI answers are kept short on purpose
+
+The helper must not become a way to read a whole lesson. Settings (section `AiTutor`): `MaxAnswerChars` 500 (built-in tutor answers with the single best passage, cut at a sentence), `MaxAnswerTokens` 250 (Claude), `PassagesPerQuestion` 3, `MaxSourceChars` 100 (the quote under an answer) and `MaxQuestionsPerDay` 30 (platform ceiling per student per course, whatever the teacher sets). Claude is also told to explain in its own words and not repeat the materials. Raise a value only if teachers ask; each increase makes copying easier.
+
 ## 4d. Chat (messages)
 
 One-to-one conversations inside a school or center (platform store, migration `AddChat`). Rules, enforced on every start and every send:

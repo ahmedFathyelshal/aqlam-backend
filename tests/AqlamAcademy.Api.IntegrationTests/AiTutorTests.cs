@@ -84,6 +84,40 @@ public class AiTutorTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsJsonAsync(ask, Q("What is the formula for resistance?"))).StatusCode);
     }
 
+    [Fact]
+    public async Task A_long_lesson_cannot_be_pulled_out_through_the_tutor()
+    {
+        var (teacher, org) = await TeacherWithPersonalOrgAsync(factory, "aicap");
+        var courseId = await CreateDraftAsync(teacher, org);
+        await MakePublishableAsync(teacher, org, courseId);
+        var version = (await GetDraftAsync(teacher, org, courseId)).GetProperty("curriculumVersion").GetInt32();
+        var sentences = string.Concat(Enumerable.Range(1, 60).Select(i => $"Photosynthesis step {i} converts light energy into chemical energy inside the chloroplast. "));
+        (await SyncAsync(teacher, org, courseId, version, [new
+        {
+            title = "Unit 1",
+            lessons = new object[]
+            {
+                new { title = "Photosynthesis", type = "Article", isPublished = true, isFreePreview = false, unlockDaysAfterEnrollment = 0, requirePreviousLessonCompletion = false,
+                      summary = "How plants make food.", content = "<p>" + sentences + "</p>" }
+            }
+        }])).EnsureSuccessStatusCode();
+        (await teacher.PutAsJsonAsync($"/api/orgs/{org}/courses/{courseId}/status", new { status = "Published" })).EnsureSuccessStatusCode();
+        (await teacher.PutAsJsonAsync($"/api/orgs/{org}/courses/{courseId}/visibility", new { visibility = "Public" })).EnsureSuccessStatusCode();
+        // A teacher may ask for 500 questions a day; the platform ceiling still applies.
+        (await teacher.PutAsJsonAsync($"/api/orgs/{org}/courses/{courseId}/ai-settings", new { isEnabled = true, dailyQueryLimit = 500 })).EnsureSuccessStatusCode();
+
+        var student = factory.CreateBrowserClient();
+        await TestUsers.RegisterAndLoginAsync(student, TestUsers.Student, "aicapst");
+        (await student.PostAsync($"/api/orgs/{org}/learn/courses/{courseId}/enroll", null)).EnsureSuccessStatusCode();
+
+        Assert.Equal(30, (await Data(await student.GetAsync($"/api/orgs/{org}/learn/courses/{courseId}/ai"))).GetProperty("remainingToday").GetInt32() + 0);
+        var answer = await Data(await student.PostAsJsonAsync($"/api/orgs/{org}/learn/courses/{courseId}/ai/ask", new { question = "How does photosynthesis convert light energy?" }));
+        Assert.False(answer.GetProperty("refused").GetBoolean());
+        Assert.InRange(answer.GetProperty("answer").GetString()!.Length, 50, 501);
+        Assert.InRange(answer.GetProperty("sources")[0].GetProperty("excerpt").GetString()!.Length, 1, 101);
+        Assert.Equal(29, answer.GetProperty("remainingToday").GetInt32());
+    }
+
     private static async Task<JsonElement> Data(HttpResponseMessage response)
     {
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());

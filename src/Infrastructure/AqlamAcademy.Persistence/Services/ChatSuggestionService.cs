@@ -73,7 +73,7 @@ public class ChatSuggestionService(
         var courses = await tenant.Courses.AsNoTracking().Include(c => c.Chapters).ThenInclude(ch => ch.Lessons).ThenInclude(l => l.Resources)
             .AsSplitQuery().Where(c => enabled.Contains(c.Id)).ToListAsync(cancellationToken);
         var passages = courses.SelectMany(c => KnowledgeBase.Build(c, _ => true)).ToList();
-        var found = KnowledgeBase.Retrieve(passages, question, null);
+        var found = KnowledgeBase.Retrieve(passages, question, null, Math.Max(1, ai.Value.PassagesPerQuestion));
         var options = ai.Value;
         if (found.Passages.Count == 0 || found.Coverage < options.MinCoverage)
             return await DoneAsync(conversationId, "NotCovered", null, [], string.Empty, cancellationToken);
@@ -81,7 +81,7 @@ public class ChatSuggestionService(
         var reply = options.UsesAnthropic ? await anthropic.AnswerAsync(question, found, Guidance, Language(question), cancellationToken) : null;
         if (reply is not null && reply.Answer.Trim() == AnthropicTutorModel.NotCovered)
             return await DoneAsync(conversationId, "NotCovered", null, [], reply.Provider, cancellationToken);
-        reply ??= local.Answer(found);
+        reply ??= local.Answer(found, options.MaxAnswerChars);
 
         var sources = found.Passages.Select(p => p.LessonTitle).Distinct().Take(3).ToList();
         return await DoneAsync(conversationId, "Ready", reply.Answer, sources, reply.Provider, cancellationToken);
