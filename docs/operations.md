@@ -89,6 +89,10 @@ rules to allow your site's origin with methods `PUT` and `GET`, the header `Cont
 `Content-Range` and `Accept-Ranges`. Keep the bucket private: students never get the bucket address, only signed links.
 
 The viewer's-name overlay discourages sharing recordings; it does not stop a determined person from screen-recording.
+## 4c. AI tutor (Al-Musa'id)
+
+Teachers switch it on per course (AI tab). With the defaults it needs nothing: it answers from the course's lesson text with the built-in matcher and refuses what the lessons do not cover. To let Claude word the answers set `AiTutor__Provider=Anthropic` and `AiTutor__ApiKey=<key>` (optionally `AiTutor__Model`). Only the few matching passages and the question are sent; if the service is slow (over `TimeoutSeconds`) or down, the built-in answer is used. Each question is stored with its token counts in `Learning.AiQueries` for cost tracking.
+
 
 ## 5. Platform administration
 
