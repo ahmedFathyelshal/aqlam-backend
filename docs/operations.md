@@ -94,6 +94,18 @@ The viewer's-name overlay discourages sharing recordings; it does not stop a det
 Teachers switch it on per course (AI tab). With the defaults it needs nothing: it answers from the course's lesson text with the built-in matcher and refuses what the lessons do not cover. To let Claude word the answers set `AiTutor__Provider=Anthropic` and `AiTutor__ApiKey=<key>` (optionally `AiTutor__Model`). Only the few matching passages and the question are sent; if the service is slow (over `TimeoutSeconds`) or down, the built-in answer is used. Each question is stored with its token counts in `Learning.AiQueries` for cost tracking.
 
 
+## 4d. Chat (messages)
+
+One-to-one conversations inside a school or center (platform store, migration `AddChat`). Rules, enforced on every start and every send:
+
+- both people are active members, and at least one is staff (owner, admin, coordinator, teacher, assistant); students never write to students, parents never to parents or students;
+- a student may write to any staff of the school; a parent may write only while linked to a child who is an active member of that school (a parent needs no membership of their own);
+- at most 20 messages per 5 minutes per sender; messages are 2000 characters at most and are never edited or deleted.
+
+Safeguarding: any participant can report a message they received. Platform admins see open reports in the console ("Message reports"), with the four messages before and after, and can hide the message or close the report. Hiding keeps the text in the database and shows "hidden" to both sides. Listing reports and resolving them are written to the audit trail (`chat.reports.view`, `chat.report.resolve`); filing one is `chat.report`.
+
+Delivery is by polling (the open thread every 8 seconds, the header badge every minute); push (SignalR) and email for unread messages are not built. A bell notification is raised for the first unread message of a run only. Not built: AI suggested replies for staff, attachments, group chats, a per-school off switch.
+
 ## 5. Platform administration
 
 The platform admin console (`/admin/console`) holds: user search, lock/unlock, temporary passwords for any account, suspending a school, personal-data requests (export/delete) and the audit log. A suspended school's members lose access within about two minutes and its courses leave the marketplace; data is kept.

@@ -222,7 +222,7 @@ public class ChatService(
 
         var query = platform.ChatMessages.AsNoTracking().Where(m => m.ConversationId == conversationId);
         if (after is { } since)
-            query = query.Where(m => m.CreatedAtUtc > since);
+            query = query.Where(m => m.CreatedAtUtc > since.ToUniversalTime());
         var rows = await query.OrderByDescending(m => m.CreatedAtUtc).Take(ThreadPageSize).ToListAsync(cancellationToken);
         rows.Reverse();
 
