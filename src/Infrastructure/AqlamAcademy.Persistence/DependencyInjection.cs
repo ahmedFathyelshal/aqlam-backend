@@ -116,6 +116,7 @@ public static class DependencyInjection
         services.AddScoped<AqlamAcademy.Application.Features.Payments.IWalletService>(sp => sp.GetRequiredService<Payments.WalletService>());
         services.AddScoped<AqlamAcademy.Application.Features.Payments.IPayoutAdminService>(sp => sp.GetRequiredService<Payments.WalletService>());
         services.AddScoped<AqlamAcademy.Application.Features.Payments.IRefundService, Payments.RefundService>();
+        services.AddScoped<AqlamAcademy.Application.Features.Teacher.Insights.IInsightsService, Services.InsightsService>();
         services.AddScoped<Payments.CodeHashKey>();
         services.AddScoped<AqlamAcademy.Application.Features.Payments.IActivationCodeService, Payments.ActivationCodeService>();
 

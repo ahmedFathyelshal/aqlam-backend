@@ -133,6 +133,57 @@ public class QuizTests(ApiFactory factory)
     /// Published free course with a video lesson and a quiz lesson holding three questions
     /// (single choice, multiple choice, Arabic short answer). Publishing is verified to require the quiz.
     /// </summary>
+    [Fact]
+    public async Task Insights_show_learners_students_at_risk_and_where_students_stop_to_staff_only()
+    {
+        var setup = await QuizCourseAsync("qinsight", settings: new { passPercent = 60, showAnswersAfterSubmit = true });
+        var org = setup.Org;
+        var failing = await EnrolledStudentAsync(org, setup.CourseId, "qifail");
+        var passing = await EnrolledStudentAsync(org, setup.CourseId, "qipass");
+
+        var failId = (await DataOf(await failing.PostAsync($"/api/orgs/{org}/learn/lessons/{setup.QuizLessonId}/quiz/attempts", null))).GetProperty("id").GetString();
+        (await failing.PostAsJsonAsync($"/api/orgs/{org}/learn/attempts/{failId}/submit", new { answers = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var passId = (await DataOf(await passing.PostAsync($"/api/orgs/{org}/learn/lessons/{setup.QuizLessonId}/quiz/attempts", null))).GetProperty("id").GetString();
+        (await passing.PostAsJsonAsync($"/api/orgs/{org}/learn/attempts/{passId}/submit", new
+        {
+            answers = new object[]
+            {
+                new { questionId = setup.SingleId, selectedOptionIds = new[] { setup.SingleCorrectOptionId } },
+                new { questionId = setup.MultiId, selectedOptionIds = setup.MultiCorrectOptionIds },
+                new { questionId = setup.ShortId, textAnswer = "احمد" }
+            }
+        })).EnsureSuccessStatusCode();
+
+        var insights = await DataOf(await setup.Teacher.GetAsync($"/api/orgs/{org}/insights"));
+        Assert.Equal(2, insights.GetProperty("totals").GetProperty("learners").GetInt32());
+        var course = insights.GetProperty("courses").EnumerateArray().Single(c => c.GetProperty("courseId").GetString() == setup.CourseId);
+        Assert.Equal(2, course.GetProperty("learners").GetInt32());
+        Assert.Equal(50, course.GetProperty("quizAveragePercent").GetInt32());   // (0 + 100) / 2
+        var risk = insights.GetProperty("atRisk").EnumerateArray().Single(r => r.GetProperty("reason").GetString() == "LowQuiz");
+        Assert.Equal(0, risk.GetProperty("quizPercent").GetInt32());
+        Assert.Contains("qifail", risk.GetProperty("fullName").GetString() + "x", StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Check yourself", risk.GetProperty("quizTitle").GetString());
+
+        // A higher bar adds nobody else here (the passing student scored 100), a lower one removes the failing student.
+        var strict = await DataOf(await setup.Teacher.GetAsync($"/api/orgs/{org}/insights?threshold=100"));
+        Assert.Equal(0, strict.GetProperty("atRisk").EnumerateArray().Count(r => r.GetProperty("reason").GetString() == "LowQuiz" && r.GetProperty("quizPercent").GetInt32() == 100));
+
+        var detail = await DataOf(await setup.Teacher.GetAsync($"/api/orgs/{org}/insights/courses/{setup.CourseId}"));
+        Assert.Equal(2, detail.GetProperty("learners").GetInt32());
+        var quiz = detail.GetProperty("quizzes").EnumerateArray().Single();
+        Assert.Equal(2, quiz.GetProperty("attempts").GetInt32());
+        Assert.Equal(50, quiz.GetProperty("passRatePercent").GetInt32());
+        var quizLesson = detail.GetProperty("lessons").EnumerateArray().Single(l => l.GetProperty("lessonId").GetString() == setup.QuizLessonId);
+        Assert.Equal(1, quizLesson.GetProperty("completed").GetInt32());
+
+        var revenue = await DataOf(await setup.Teacher.GetAsync($"/api/orgs/{org}/insights/revenue"));
+        Assert.Equal(0, revenue.GetProperty("months").GetArrayLength());
+
+        // Students never see a teacher's insights.
+        Assert.False((await failing.GetAsync($"/api/orgs/{org}/insights")).IsSuccessStatusCode);
+        Assert.False((await failing.GetAsync($"/api/orgs/{org}/insights/revenue")).IsSuccessStatusCode);
+    }
+
     private async Task<QuizSetup> QuizCourseAsync(string prefix, object settings)
     {
         var (teacher, org) = await TeacherWithPersonalOrgAsync(factory, prefix);
