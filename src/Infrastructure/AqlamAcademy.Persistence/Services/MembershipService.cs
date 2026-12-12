@@ -45,7 +45,7 @@ public class MembershipService : IMembershipService
                      && m.Status == MembershipStatus.Active
                      && m.Organization.Status == OrganizationStatus.Active)
             .OrderBy(m => m.JoinedAtUtc)
-            .Select(m => new { m.OrganizationId, m.Organization.Slug, m.Organization.Name, m.Organization.Type, m.Organization.CountryCode, m.Organization.TimeZone, m.Organization.Calendar, m.Organization.WeekStartDay, m.Organization.LogoUrl, m.Organization.TeachersCreateCourses, m.Roles })
+            .Select(m => new { m.OrganizationId, m.Organization.Slug, m.Organization.Name, m.Organization.Type, m.Organization.CountryCode, m.Organization.TimeZone, m.Organization.Calendar, m.Organization.WeekStartDay, m.Organization.LogoUrl, m.Organization.TeachersCreateCourses, m.Organization.ChatEnabled, m.Roles })
             .ToListAsync(cancellationToken);
 
         return memberships
@@ -63,7 +63,8 @@ public class MembershipService : IMembershipService
                 m.Calendar.ToString(),
                 m.WeekStartDay,
                 m.LogoUrl,
-                m.TeachersCreateCourses))
+                m.TeachersCreateCourses,
+                m.ChatEnabled))
             .ToList();
     }
 }

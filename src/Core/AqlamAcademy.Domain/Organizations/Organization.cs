@@ -54,6 +54,9 @@ public class Organization : BaseEntity
     /// </summary>
     public bool TeachersCreateCourses { get; set; }
 
+    /// <summary>Whether people of this organization can write to each other in the app. Off keeps the history readable.</summary>
+    public bool ChatEnabled { get; set; } = true;
+
     // Policies
     public PublicPublishingPolicy PublicPublishing { get; set; } = PublicPublishingPolicy.Allowed;
 

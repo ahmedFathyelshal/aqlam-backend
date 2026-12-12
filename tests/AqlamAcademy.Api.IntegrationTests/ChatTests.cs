@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AqlamAcademy.Infrastructure.Persistence;
+using AqlamAcademy.Infrastructure.Persistence.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static AqlamAcademy.Api.IntegrationTests.CourseTestHelpers;
 
 namespace AqlamAcademy.Api.IntegrationTests;
@@ -203,5 +207,60 @@ public class ChatTests(ApiFactory factory)
         if (!response.IsSuccessStatusCode)
             throw new Xunit.Sdk.XunitException($"{(int)response.StatusCode} {response.RequestMessage?.RequestUri}: {await response.Content.ReadAsStringAsync()}");
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+    }
+
+    [Fact]
+    public async Task An_unread_message_is_emailed_once_and_the_school_can_switch_chat_off()
+    {
+        var (teacher, org) = await TeacherWithPersonalOrgAsync(factory, "chatm");
+        var orgId = await OrgIdAsync(teacher, org);
+        var teacherId = await IdAsync(teacher);
+        var courseId = await MarketplaceTests.PublicCourseAsync(teacher, org, $"Mail {Guid.NewGuid():N}"[..14]);
+        var student = await JoinedStudentAsync(org, courseId, "chm");
+        var conversation = await Data(await student.PostAsJsonAsync("/api/chat/conversations", new { organizationId = orgId, userId = teacherId }));
+        var id = conversation.GetProperty("id").GetString();
+        (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "Are you there?" })).EnsureSuccessStatusCode();
+
+        // Not yet: the reader still has time to see it in the app.
+        Assert.Null(await Mail(TimeSpan.Zero));
+        var first = await Mail(TimeSpan.FromMinutes(20));
+        Assert.NotNull(first);
+        // The same unread run is never announced twice, also after a second message.
+        (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "Hello?" })).EnsureSuccessStatusCode();
+        Assert.Equal(first, await Mail(TimeSpan.FromMinutes(40)));
+        // Once read, a new message starts a new run.
+        // The first run was simulated in the future; put that email in the past, where a real one would be.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var past = DateTime.UtcNow.AddHours(-1);
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ChatConversations.Where(x => x.Id == Guid.Parse(id!))
+                .ExecuteUpdateAsync(x => x.SetProperty(c => c.LowEmailedAtUtc, c => c.LowEmailedAtUtc == null ? null : past)
+                    .SetProperty(c => c.HighEmailedAtUtc, c => c.HighEmailedAtUtc == null ? null : past));
+            first = past;
+        }
+        (await teacher.GetAsync($"/api/chat/conversations/{id}")).EnsureSuccessStatusCode();
+        (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "One more" })).EnsureSuccessStatusCode();
+        Assert.True(await Mail(TimeSpan.FromMinutes(20)) > first);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Organizations.Where(o => o.Id == Guid.Parse(orgId)).ExecuteUpdateAsync(o => o.SetProperty(x => x.ChatEnabled, false));
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "Still there?" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsJsonAsync("/api/chat/conversations", new { organizationId = orgId, userId = teacherId })).StatusCode);
+        Assert.Equal(0, (await Data(await student.GetAsync($"/api/chat/contacts?organizationId={orgId}"))).GetArrayLength());
+        // What was already written stays readable.
+        (await student.GetAsync($"/api/chat/conversations/{id}")).EnsureSuccessStatusCode();
+
+        // Runs the mailer as of a later moment and returns when the teacher was last emailed about this conversation.
+        async Task<DateTime?> Mail(TimeSpan later)
+        {
+            using var scope = factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<UnreadChatMailer>().SendDueAsync(DateTime.UtcNow + later, CancellationToken.None);
+            var row = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ChatConversations.AsNoTracking()
+                .SingleAsync(x => x.Id == Guid.Parse(id!));
+            return row.UserLowId == Guid.Parse(teacherId) ? row.LowEmailedAtUtc : row.HighEmailedAtUtc;
+        }
     }
 }

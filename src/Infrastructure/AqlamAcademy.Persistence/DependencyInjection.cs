@@ -100,6 +100,8 @@ public static class DependencyInjection
         services.AddScoped<AqlamAcademy.Application.Features.Communication.INotifier, Notifier>();
         services.Configure<ChatOptions>(configuration.GetSection(ChatOptions.SectionName));
         services.AddScoped<ChatService>();
+        services.AddScoped<UnreadChatMailer>();
+        services.AddHostedService<UnreadChatMailerWorker>();
         services.AddScoped<AqlamAcademy.Application.Features.Communication.IChatSuggestionService, ChatSuggestionService>();
         services.AddScoped<AqlamAcademy.Application.Features.Communication.IChatService>(sp => sp.GetRequiredService<ChatService>());
         services.AddScoped<AqlamAcademy.Application.Features.Communication.IChatModerationService>(sp => sp.GetRequiredService<ChatService>());

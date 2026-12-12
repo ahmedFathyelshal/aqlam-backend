@@ -44,6 +44,8 @@ public class ChatSuggestionService(
             .Where(m => m.OrganizationId == orgId && m.UserId == me && m.Status == MembershipStatus.Active).Select(m => m.Roles).FirstOrDefaultAsync(cancellationToken);
         if ((roles & ChatService.StaffRoles) == 0)
             return Result<ChatSuggestionDto>.Failure(ResultErrorType.Forbidden, "Only staff can ask for a suggested reply.");
+        if (!await platform.Organizations.AnyAsync(o => o.Id == orgId && o.ChatEnabled, cancellationToken))
+            return Result<ChatSuggestionDto>.Failure(ResultErrorType.Forbidden, "Chat is switched off here.");
 
         var today = DateTime.UtcNow.Date;
         var used = await platform.AuditEntries.CountAsync(a => a.Action == Action && a.ActorUserId == me && a.AtUtc >= today, cancellationToken);

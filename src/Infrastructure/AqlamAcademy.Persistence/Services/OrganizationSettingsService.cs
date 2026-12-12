@@ -93,6 +93,7 @@ public class OrganizationSettingsService : IOrganizationSettingsService
         // Only a center chooses; a school never lets teachers create courses.
         if (organization.Type == OrganizationType.Center && command.TeachersCreateCourses is { } teachersCreate)
             organization.TeachersCreateCourses = teachersCreate;
+        organization.ChatEnabled = command.ChatEnabled ?? organization.ChatEnabled;
         organization.LastModifiedAtUtc = DateTime.UtcNow;
         await _platform.SaveChangesAsync(cancellationToken);
         // The name shows on the organization's public course cards.
@@ -104,5 +105,5 @@ public class OrganizationSettingsService : IOrganizationSettingsService
     private static OrganizationSettingsDto ToDto(Organization o) => new(
         o.Name, o.Slug, o.Type.ToString(), o.CountryCode, o.Currency, o.TimeZone, o.Calendar.ToString(), o.WeekStartDay, o.LogoUrl, o.PrimaryColor, o.GradingScale.ToString(), o.ContactPhone, o.ContactEmail,
         o.FollowUpAbsentDays, o.FollowUpLateDays, o.GoodGradePercent, o.LowGradePercent, o.AchievementPercent,
-        o.AttendanceDueBy, o.GroupAttendanceGraceMinutes, o.TeachersCreateCourses);
+        o.AttendanceDueBy, o.GroupAttendanceGraceMinutes, o.TeachersCreateCourses, o.ChatEnabled);
 }

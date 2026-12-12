@@ -11,4 +11,7 @@ public class ChatOptions
 
     /// <summary>Suggested replies a staff member may ask for per day (each one may cost a call to the AI service).</summary>
     public int SuggestionsPerDay { get; set; } = 50;
+
+    /// <summary>A message still unread after this many minutes is announced by email, once per unread run; 0 turns the email off.</summary>
+    public int UnreadEmailAfterMinutes { get; set; } = 15;
 }

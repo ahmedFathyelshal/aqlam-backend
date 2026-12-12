@@ -10,7 +10,7 @@ namespace AqlamAcademy.Infrastructure.Persistence.Services;
 /// <summary>
 /// One-to-one chat inside an organization. Rules: both people are active members; at least one is staff (so
 /// students never write to students, parents never to parents or students); a student may always write to staff, a
-/// parent only while linked to a child of the organization; at most <see cref="ChatOptions.MessagesPerWindow"/> messages in
+/// parent only while linked to a child of the organization; the organization can switch chat off; at most <see cref="ChatOptions.MessagesPerWindow"/> messages in
 /// <see cref="ChatOptions.WindowMinutes"/> minutes. Messages are never edited or deleted; participants can report, moderators can hide.
 /// </summary>
 public class ChatService(
@@ -106,7 +106,7 @@ public class ChatService(
     public async Task<IReadOnlyList<ChatContactDto>> ContactsAsync(Guid organizationId, string? search, CancellationToken cancellationToken)
     {
         var me = Me;
-        if (!await OrganizationActiveAsync(organizationId, cancellationToken))
+        if (!await ChatOpenAsync(organizationId, cancellationToken))
             return [];
         var mine = await ActiveMembershipAsync(organizationId, me, cancellationToken);
         if (mine is null && !await ParentOfMemberAsync(organizationId, me, cancellationToken))
@@ -141,20 +141,20 @@ public class ChatService(
                           where l.ParentUserId == me && m.Status == MembershipStatus.Active
                           select m.OrganizationId;
         var ids = await own.Union(viaChildren).ToListAsync(cancellationToken);
-        return await platform.Organizations.AsNoTracking().Where(o => ids.Contains(o.Id) && o.Status == OrganizationStatus.Active)
+        return await platform.Organizations.AsNoTracking().Where(o => ids.Contains(o.Id) && o.Status == OrganizationStatus.Active && o.ChatEnabled)
             .OrderBy(o => o.Name).Select(o => new ChatOrganizationDto(o.Id, o.Name, o.Slug)).ToListAsync(cancellationToken);
     }
 
     private Task<Membership?> ActiveMembershipAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken) =>
         platform.Memberships.AsNoTracking().FirstOrDefaultAsync(m => m.OrganizationId == organizationId && m.UserId == userId && m.Status == MembershipStatus.Active, cancellationToken);
 
-    private Task<bool> OrganizationActiveAsync(Guid organizationId, CancellationToken cancellationToken) =>
-        platform.Organizations.AsNoTracking().AnyAsync(o => o.Id == organizationId && o.Status == OrganizationStatus.Active, cancellationToken);
+    private Task<bool> ChatOpenAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        platform.Organizations.AsNoTracking().AnyAsync(o => o.Id == organizationId && o.Status == OrganizationStatus.Active && o.ChatEnabled, cancellationToken);
 
     /// <summary>The single place that decides whether two people may chat.</summary>
     private async Task<bool> MayMessageAsync(Guid organizationId, Guid a, Guid b, CancellationToken cancellationToken)
     {
-        if (a == b || !await OrganizationActiveAsync(organizationId, cancellationToken))
+        if (a == b || !await ChatOpenAsync(organizationId, cancellationToken))
             return false;
         var members = await platform.Memberships.AsNoTracking()
             .Where(m => m.OrganizationId == organizationId && m.Status == MembershipStatus.Active && (m.UserId == a || m.UserId == b))

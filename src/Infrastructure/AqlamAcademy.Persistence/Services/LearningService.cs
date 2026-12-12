@@ -72,14 +72,19 @@ public class LearningService : ILearningService
             await _platform.SaveChangesAsync(cancellationToken);
         }
 
+        // Staff previewing a course have nobody to write to.
+        (Guid UserId, string Name)? teacher = null;
+        if (!isPreview && _currentOrganization.OrganizationId is { } organizationId
+            && (await CourseTeachers.ForAsync(_tenant, _platform, organizationId, [course.Id], cancellationToken)).TryGetValue(course.Id, out var found))
+            teacher = found;
+
         return Result<LearnerCourseDto>.Success(new LearnerCourseDto(
             course.Id, course.Title, course.Subtitle, course.ThumbnailUrl, course.Status.ToString(), isPreview,
             enrollment?.ExpiresAtUtc, enrollment?.ProgressPercent ?? 0,
             enrollment?.LastLessonId ?? LessonAccess.VisibleLessons(course).FirstOrDefault()?.Id,
             chapters,
-            isPreview ? null : course.CreatedByUserId,
-            isPreview ? null : await _platform.Users.IgnoreQueryFilters().AsNoTracking().Where(u => u.Id == course.CreatedByUserId)
-                .Select(u => u.FullName == "" ? u.UserName : u.FullName).FirstOrDefaultAsync(cancellationToken)));
+            teacher?.UserId,
+            teacher?.Name));
     }
 
     public async Task<Result<LearnerHomeDto>> GetHomeAsync(CancellationToken cancellationToken)

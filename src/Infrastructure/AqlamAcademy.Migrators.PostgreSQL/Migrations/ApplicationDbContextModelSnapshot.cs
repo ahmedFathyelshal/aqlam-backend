@@ -31,6 +31,9 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("HighEmailedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("HighReadAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -43,6 +46,9 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations
 
                     b.Property<Guid?>("LastSenderUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LowEmailedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("LowReadAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -943,6 +949,11 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations
 
                     b.Property<int>("Calendar")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ChatEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<decimal?>("CommissionPercent")
                         .HasPrecision(5, 2)

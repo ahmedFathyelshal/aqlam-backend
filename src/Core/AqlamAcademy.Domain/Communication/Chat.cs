@@ -21,6 +21,10 @@ public class ChatConversation
     public DateTime? LowReadAtUtc { get; set; }
     public DateTime? HighReadAtUtc { get; set; }
 
+    /// <summary>When each side was last emailed about unread messages; no second email until they have read again.</summary>
+    public DateTime? LowEmailedAtUtc { get; set; }
+    public DateTime? HighEmailedAtUtc { get; set; }
+
     public static (Guid Low, Guid High) Order(Guid a, Guid b) => a.CompareTo(b) <= 0 ? (a, b) : (b, a);
     public bool Includes(Guid userId) => userId == UserLowId || userId == UserHighId;
     public Guid Other(Guid userId) => userId == UserLowId ? UserHighId : UserLowId;

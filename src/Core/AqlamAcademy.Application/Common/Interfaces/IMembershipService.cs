@@ -13,7 +13,8 @@ public record MembershipSummaryDto(
     string Calendar = "Both",
     DayOfWeek WeekStartDay = DayOfWeek.Sunday,
     string? LogoUrl = null,
-    bool TeachersCreateCourses = false);
+    bool TeachersCreateCourses = false,
+    bool ChatEnabled = true);
 
 public interface IMembershipService
 {

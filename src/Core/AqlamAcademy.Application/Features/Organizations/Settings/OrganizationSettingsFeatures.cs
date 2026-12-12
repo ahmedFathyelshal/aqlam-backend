@@ -26,7 +26,8 @@ public record OrganizationSettingsDto(
     int AchievementPercent = 85,
     TimeOnly? AttendanceDueBy = null,
     int GroupAttendanceGraceMinutes = 30,
-    bool TeachersCreateCourses = false);
+    bool TeachersCreateCourses = false,
+    bool ChatEnabled = true);
 
 public interface IOrganizationSettingsService
 {
@@ -91,7 +92,8 @@ public record UpdateOrganizationSettingsCommand(
     int AchievementPercent = 85,
     TimeOnly? AttendanceDueBy = null,
     int GroupAttendanceGraceMinutes = 30,
-    bool? TeachersCreateCourses = null) : IRequest<Result<OrganizationSettingsDto>>;
+    bool? TeachersCreateCourses = null,
+    bool? ChatEnabled = null) : IRequest<Result<OrganizationSettingsDto>>;
 
 public class UpdateOrganizationSettingsCommandValidator : AbstractValidator<UpdateOrganizationSettingsCommand>
 {
