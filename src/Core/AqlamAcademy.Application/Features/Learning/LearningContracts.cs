@@ -27,7 +27,9 @@ public record LearnerCourseDto(
     DateTime? AccessExpiresAtUtc,
     int ProgressPercent,
     Guid? ResumeLessonId,
-    IReadOnlyList<LearnerChapterDto> Chapters);
+    IReadOnlyList<LearnerChapterDto> Chapters,
+    Guid? TeacherUserId = null,
+    string? TeacherName = null);
 
 public record LessonContentDto(
     Guid Id,

@@ -243,6 +243,18 @@ public class ParentService : IParentService
             .Select(e => new ChildCourseDto(e.CourseId, e.CourseTitle, e.ProgressPercent, e.LastAccessedAtUtc))
             .ToListAsync(cancellationToken);
 
+        // Who teaches each course, so the parent can write to them.
+        var courseIds = courses.Select(c => c.CourseId).ToList();
+        var authors = await _tenant.Courses.AsNoTracking().Where(c => courseIds.Contains(c.Id)).Select(c => new { c.Id, c.CreatedByUserId }).ToListAsync(cancellationToken);
+        var authorIds = authors.Select(a => a.CreatedByUserId).Distinct().ToList();
+        var authorNames = await _platform.Users.IgnoreQueryFilters().AsNoTracking().Where(u => authorIds.Contains(u.Id))
+            .Select(u => new { u.Id, Name = u.FullName == "" ? u.UserName! : u.FullName }).ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
+        courses = courses.Select(c =>
+        {
+            var author = authors.FirstOrDefault(a => a.Id == c.CourseId)?.CreatedByUserId;
+            return author is { } id ? c with { TeacherUserId = id, TeacherName = authorNames.GetValueOrDefault(id) } : c;
+        }).ToList();
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         // 20 school days can reach further back than the 30 days the totals cover (holidays).
         var longHistory = await _attendance.HistoryOfAsync(childUserId, today.AddDays(-AttendanceDaysLookBack), today.AddDays(1), cancellationToken);

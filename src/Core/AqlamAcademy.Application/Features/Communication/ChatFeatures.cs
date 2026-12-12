@@ -21,7 +21,7 @@ public record ChatMessageDto(Guid Id, Guid SenderUserId, bool Mine, string? Body
 
 public record ChatThreadDto(ChatConversationDto Conversation, IReadOnlyList<ChatMessageDto> Messages);
 
-public record ChatOrganizationDto(Guid Id, string Name);
+public record ChatOrganizationDto(Guid Id, string Name, string Slug);
 
 /// <summary>Status: Ready (Text is a draft), NoQuestion, NoCourses (no enrolled course has the helper on), NotCovered.</summary>
 public record ChatSuggestionDto(string Status, string? Text, IReadOnlyList<string> Sources, string Provider);

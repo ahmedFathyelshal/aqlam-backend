@@ -142,7 +142,7 @@ public class ChatService(
                           select m.OrganizationId;
         var ids = await own.Union(viaChildren).ToListAsync(cancellationToken);
         return await platform.Organizations.AsNoTracking().Where(o => ids.Contains(o.Id) && o.Status == OrganizationStatus.Active)
-            .OrderBy(o => o.Name).Select(o => new ChatOrganizationDto(o.Id, o.Name)).ToListAsync(cancellationToken);
+            .OrderBy(o => o.Name).Select(o => new ChatOrganizationDto(o.Id, o.Name, o.Slug)).ToListAsync(cancellationToken);
     }
 
     private Task<Membership?> ActiveMembershipAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken) =>

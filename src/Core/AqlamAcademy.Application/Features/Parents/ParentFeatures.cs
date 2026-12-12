@@ -13,7 +13,7 @@ public record ChildOrganizationDto(Guid OrganizationId, string Slug, string Name
 
 public record ChildDto(Guid UserId, string UserName, string FullName, IReadOnlyList<ChildOrganizationDto> Organizations);
 
-public record ChildCourseDto(Guid CourseId, string Title, int ProgressPercent, DateTime? LastAccessedAtUtc);
+public record ChildCourseDto(Guid CourseId, string Title, int ProgressPercent, DateTime? LastAccessedAtUtc, Guid? TeacherUserId = null, string? TeacherName = null);
 
 public record ChildGradeDto(string Kind, Guid CourseId, string? LessonTitle, decimal? Score, decimal MaxScore, decimal? Percent, string Status, DateTime AtUtc);
 

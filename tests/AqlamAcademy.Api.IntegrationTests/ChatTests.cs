@@ -30,6 +30,10 @@ public class ChatTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await stranger.PostAsJsonAsync("/api/chat/conversations", new { organizationId = orgId, userId = teacherId })).StatusCode);
         Assert.Equal(0, (await Data(await stranger.GetAsync($"/api/chat/contacts?organizationId={orgId}"))).GetArrayLength());
 
+        // The course outline tells the student who teaches it, and the school list carries the slug the "Message the teacher" links use.
+        Assert.Equal(teacherId, (await Data(await student.GetAsync($"/api/orgs/{org}/learn/courses/{courseId}"))).GetProperty("teacherUserId").GetString());
+        Assert.Contains((await Data(await student.GetAsync("/api/chat/organizations"))).EnumerateArray(), o => o.GetProperty("slug").GetString() == org);
+
         // A student sees only staff to write to; the teacher sees the students.
         Assert.Equal([teacherId], (await Data(await student.GetAsync($"/api/chat/contacts?organizationId={orgId}"))).EnumerateArray().Select(c => c.GetProperty("userId").GetString()).ToArray());
         Assert.Contains((await Data(await teacher.GetAsync($"/api/chat/contacts?organizationId={orgId}"))).EnumerateArray(), c => c.GetProperty("userId").GetString() == studentId);
