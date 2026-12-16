@@ -304,4 +304,52 @@ public class ChatTests(ApiFactory factory)
         (await teacher.PostAsJsonAsync("/api/me/push/unsubscribe", new { endpoint = good })).EnsureSuccessStatusCode();
         Assert.False(await platform.PushSubscriptions.AnyAsync(s => s.Endpoint == good));
     }
+
+    [Fact]
+    public async Task The_teacher_of_a_course_is_the_one_assigned_in_its_class_for_students_and_parents_alike()
+    {
+        var school = await TestSchool.CreateAsync(factory);
+        var orgId = await OrgIdAsync(school.Owner, school.Slug);
+        var classId = await school.CreateClassAsync("Teach-A");
+        var assigned = await school.AddMemberAsync("Teacher", prefix: "ta");
+        var student = await school.AddMemberAsync("Student", prefix: "ts");
+
+        // A course made by the school's administrator and a class assignment for another teacher.
+        var assignment = await TestSchool.DataAsync(await school.Owner.PostAsJsonAsync($"{school.Api}/classes/{classId}/assignments", new { subjectName = "Maths", teacherUserId = assigned.UserId }));
+        var taughtCourse = assignment.GetProperty("courseId").GetString()!;
+        var plainCourse = await CreateDraftAsync(school.Owner, school.Slug, "Library");
+        foreach (var course in new[] { taughtCourse, plainCourse })
+        {
+            await MakePublishableAsync(school.Owner, school.Slug, course);
+            (await school.Owner.PutAsJsonAsync($"{school.Api}/courses/{course}/status", new { status = "Published" })).EnsureSuccessStatusCode();
+        }
+
+        var kid = await school.AddMemberAsync("Student", prefix: "tk");
+        var childId = kid.UserId;
+        var parent = (await FamilyTestHelpers.ParentAsync(factory, "tpar")).Client;
+        var invite = await Data(await school.Owner.PostAsync($"{school.Api}/members/{childId}/parent-invites", null));
+        (await parent.PostAsJsonAsync("/api/me/children", new { code = invite.GetProperty("code").GetString() })).EnsureSuccessStatusCode();
+        foreach (var course in new[] { taughtCourse, plainCourse })
+            (await school.Owner.PostAsJsonAsync($"{school.Api}/courses/{course}/enrollments", new { userNames = new[] { kid.UserName, student.UserName } })).EnsureSuccessStatusCode();
+
+        async Task<string?> StudentSees(string course) =>
+            (await Data(await student.Client.GetAsync($"{school.Api}/learn/courses/{course}"))).GetProperty("teacherUserId").GetString();
+        async Task<Dictionary<string, string?>> ParentSees() =>
+            (await Data(await parent.GetAsync($"{school.Api}/children/{childId}"))).GetProperty("courses").EnumerateArray()
+                .ToDictionary(c => c.GetProperty("courseId").GetString()!, c => c.TryGetProperty("teacherUserId", out var t) ? t.GetString() : null);
+
+        // The assigned teacher shows; a course nobody teaches (made by the administrator) shows no one.
+        Assert.Equal(assigned.UserId, await StudentSees(taughtCourse));
+        Assert.Null(await StudentSees(plainCourse));
+        var seen = await ParentSees();
+        Assert.Equal(assigned.UserId, seen[taughtCourse]);
+        Assert.Null(seen[plainCourse]);
+
+        // Switching chat off removes the teacher from both pages, so the buttons disappear.
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Organizations
+                .Where(o => o.Id == Guid.Parse(orgId)).ExecuteUpdateAsync(o => o.SetProperty(x => x.ChatEnabled, false));
+        Assert.Null(await StudentSees(taughtCourse));
+        Assert.Null((await ParentSees())[taughtCourse]);
+    }
 }
