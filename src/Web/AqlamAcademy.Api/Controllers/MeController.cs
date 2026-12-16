@@ -21,11 +21,13 @@ public class MeController : ControllerBase
 {
     private readonly IMembershipService _memberships;
     private readonly ISender _mediator;
+    private readonly IPushRegistry _push;
 
-    public MeController(IMembershipService memberships, ISender mediator)
+    public MeController(IMembershipService memberships, ISender mediator, IPushRegistry push)
     {
         _memberships = memberships;
         _mediator = mediator;
+        _push = push;
     }
 
     /// <summary>Joins an organization with a join code (e.g. printed on a center's QR poster).</summary>
@@ -66,6 +68,18 @@ public class MeController : ControllerBase
     [HttpPost("notifications/read-all")]
     public async Task<IActionResult> MarkAllRead(CancellationToken cancellationToken) =>
         ToActionResult(await _mediator.Send(new MarkNotificationsReadCommand(null), cancellationToken));
+
+    /// <summary>The key a browser needs to subscribe to push; null when push is not set up.</summary>
+    [HttpGet("push/key")]
+    public IActionResult PushKey() => Ok(Result<PushKeyDto>.Success(new PushKeyDto(_push.PublicKey)));
+
+    [HttpPost("push/subscriptions")]
+    public async Task<IActionResult> PushSubscribe([FromBody] PushSubscriptionRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await _push.SubscribeAsync(request.Endpoint, request.P256dh, request.Auth, cancellationToken));
+
+    [HttpPost("push/unsubscribe")]
+    public async Task<IActionResult> PushUnsubscribe([FromBody] PushUnsubscribeRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await _push.UnsubscribeAsync(request.Endpoint, cancellationToken));
 
     /// <summary>Children linked to the signed-in parent, with the organizations where the parent can follow them.</summary>
     [HttpGet("children")]

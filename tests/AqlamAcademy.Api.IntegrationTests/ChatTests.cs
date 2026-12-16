@@ -263,4 +263,45 @@ public class ChatTests(ApiFactory factory)
             return row.UserLowId == Guid.Parse(teacherId) ? row.LowEmailedAtUtc : row.HighEmailedAtUtc;
         }
     }
+
+    [Fact]
+    public async Task A_new_message_is_pushed_to_the_browsers_the_receiver_signed_up_and_dead_ones_are_dropped()
+    {
+        var (teacher, org) = await TeacherWithPersonalOrgAsync(factory, "chatp");
+        var orgId = await OrgIdAsync(teacher, org);
+        var teacherId = await IdAsync(teacher);
+        var courseId = await MarketplaceTests.PublicCourseAsync(teacher, org, $"Push {Guid.NewGuid():N}"[..14]);
+        var student = await JoinedStudentAsync(org, courseId, "chp");
+
+        // The browser asks which key to use; a subscription must be a real https address.
+        Assert.False(string.IsNullOrEmpty((await Data(await teacher.GetAsync("/api/me/push/key"))).GetProperty("publicKey").GetString()));
+        var good = $"https://push.example/{Guid.NewGuid():N}";
+        var dead = $"https://push.example/gone-{Guid.NewGuid():N}";
+        Assert.Equal(HttpStatusCode.BadRequest, (await teacher.PostAsJsonAsync("/api/me/push/subscriptions", new { endpoint = "http://insecure.example/x", p256dh = "k", auth = "a" })).StatusCode);
+        (await teacher.PostAsJsonAsync("/api/me/push/subscriptions", new { endpoint = good, p256dh = "BPublicKeyValue", auth = "authsecret" })).EnsureSuccessStatusCode();
+        (await teacher.PostAsJsonAsync("/api/me/push/subscriptions", new { endpoint = dead, p256dh = "BPublicKeyValue", auth = "authsecret" })).EnsureSuccessStatusCode();
+        // Signing the same browser up twice keeps one row.
+        (await teacher.PostAsJsonAsync("/api/me/push/subscriptions", new { endpoint = good, p256dh = "BPublicKeyValue", auth = "authsecret" })).EnsureSuccessStatusCode();
+
+        var conversation = await Data(await student.PostAsJsonAsync("/api/chat/conversations", new { organizationId = orgId, userId = teacherId }));
+        (await student.PostAsJsonAsync($"/api/chat/conversations/{conversation.GetProperty("id").GetString()}/messages", new { body = "Hello teacher" })).EnsureSuccessStatusCode();
+
+        for (var i = 0; i < 50 && !factory.Pushes.Sent.ContainsKey(good); i++)
+            await Task.Delay(100);
+        Assert.True(factory.Pushes.Sent.TryGetValue(good, out var payloads), "the teacher's browser was not pushed");
+        var payload = JsonDocument.Parse(payloads.First()).RootElement;
+        Assert.Contains("/chat/", payload.GetProperty("link").GetString());
+
+        // The browser that reported itself gone is removed; the live one stays.
+        using var scope = factory.Services.CreateScope();
+        var platform = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        for (var i = 0; i < 50 && await platform.PushSubscriptions.AnyAsync(s => s.Endpoint == dead); i++)
+            await Task.Delay(100);
+        Assert.False(await platform.PushSubscriptions.AnyAsync(s => s.Endpoint == dead));
+        Assert.Equal(1, await platform.PushSubscriptions.CountAsync(s => s.Endpoint == good));
+
+        // Turning it off removes the subscription.
+        (await teacher.PostAsJsonAsync("/api/me/push/unsubscribe", new { endpoint = good })).EnsureSuccessStatusCode();
+        Assert.False(await platform.PushSubscriptions.AnyAsync(s => s.Endpoint == good));
+    }
 }

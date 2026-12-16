@@ -4,6 +4,7 @@ using AqlamAcademy.Application.Features.Communication;
 using AqlamAcademy.Domain.Communication;
 using AqlamAcademy.Infrastructure.Persistence.Messaging;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AqlamAcademy.Infrastructure.Persistence.Services;
 
@@ -12,11 +13,15 @@ public class Notifier : INotifier
 {
     private readonly ApplicationDbContext _platform;
     private readonly EmailQueue _emails;
+    private readonly PushQueue _push;
+    private readonly IOptions<PushOptions> _pushOptions;
 
-    public Notifier(ApplicationDbContext platform, EmailQueue emails)
+    public Notifier(ApplicationDbContext platform, EmailQueue emails, PushQueue push, IOptions<PushOptions> pushOptions)
     {
         _platform = platform;
         _emails = emails;
+        _push = push;
+        _pushOptions = pushOptions;
     }
 
     public async Task NotifyAsync(OutgoingNotification n, CancellationToken cancellationToken)
@@ -37,6 +42,9 @@ public class Notifier : INotifier
             CreatedAtUtc = now
         }));
         await _platform.SaveChangesAsync(cancellationToken);
+
+        if (_pushOptions.Value.Enabled)
+            _push.Enqueue(new PushMessage(userIds, n.Title, n.Body, n.Link));
 
         if (!n.SendEmail)
             return;

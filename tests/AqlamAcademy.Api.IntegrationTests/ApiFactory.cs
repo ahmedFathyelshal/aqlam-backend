@@ -1,6 +1,11 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using AqlamAcademy.Domain.Communication;
+using AqlamAcademy.Infrastructure.Persistence.Messaging;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using System.Collections.Concurrent;
 using Testcontainers.PostgreSql;
 
 namespace AqlamAcademy.Api.IntegrationTests;
@@ -17,6 +22,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly PostgreSqlContainer _db = new PostgreSqlBuilder()
         .WithImage("postgres:17-alpine")
         .Build();
+
+    /// <summary>What the push sender was asked to deliver (endpoint to payload) and which endpoints it reports as gone.</summary>
+    public RecordingPushGateway Pushes { get; } = new();
 
     /// <summary>Connection string of the shared database in the test container.</summary>
     public string SharedConnectionString => _db.GetConnectionString();
@@ -44,6 +52,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         // Development: auth cookies are not marked Secure, so they work over the in-memory HTTP test server.
         builder.UseEnvironment("Development");
+        // Never call real browser vendors from tests: record what would have been pushed.
+        builder.ConfigureTestServices(services => services.AddScoped<IPushGateway>(_ => Pushes));
     }
 
     public HttpClient CreateBrowserClient() => CreateClient(new WebApplicationFactoryClientOptions
@@ -63,4 +73,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 public class ApiCollection : ICollectionFixture<ApiFactory>
 {
     public const string Name = "api";
+}
+
+public sealed class RecordingPushGateway : IPushGateway
+{
+    public ConcurrentDictionary<string, ConcurrentQueue<string>> Sent { get; } = new();
+
+    public Task<bool> SendAsync(PushSubscription subscription, string payloadJson, CancellationToken cancellationToken)
+    {
+        Sent.GetOrAdd(subscription.Endpoint, _ => new()).Enqueue(payloadJson);
+        // An endpoint containing "gone" behaves like a browser that unsubscribed.
+        return Task.FromResult(!subscription.Endpoint.Contains("gone"));
+    }
 }

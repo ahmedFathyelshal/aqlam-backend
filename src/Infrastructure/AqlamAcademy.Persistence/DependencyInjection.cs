@@ -98,6 +98,11 @@ public static class DependencyInjection
         services.AddScoped<AqlamAcademy.Application.Features.Academics.IGradebookService, GradebookService>();
         services.AddScoped<AqlamAcademy.Application.Features.Academics.IReportCardService, ReportCardService>();
         services.AddScoped<AqlamAcademy.Application.Features.Communication.INotifier, Notifier>();
+        services.Configure<Messaging.PushOptions>(configuration.GetSection(Messaging.PushOptions.SectionName));
+        services.AddSingleton<Messaging.PushQueue>();
+        services.AddHostedService<Messaging.PushDispatcher>();
+        services.AddScoped<Messaging.IPushGateway, Messaging.WebPushGateway>();
+        services.AddScoped<AqlamAcademy.Application.Features.Communication.IPushRegistry, Messaging.PushRegistry>();
         services.Configure<ChatOptions>(configuration.GetSection(ChatOptions.SectionName));
         services.AddScoped<ChatService>();
         services.AddScoped<UnreadChatMailer>();

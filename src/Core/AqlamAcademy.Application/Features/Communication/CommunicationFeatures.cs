@@ -117,3 +117,16 @@ public class ListAnnouncementsQueryHandler(IAnnouncementService announcements) :
     public async Task<Result<IReadOnlyList<AnnouncementDto>>> Handle(ListAnnouncementsQuery request, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<AnnouncementDto>>.Success(await announcements.ListAsync(request.ClassGroupId, cancellationToken));
 }
+
+/// <summary>Browser push: the public key the browser needs, and the signed-in user's subscriptions.</summary>
+public interface IPushRegistry
+{
+    /// <summary>The VAPID public key, or null when push is not set up on this server.</summary>
+    string? PublicKey { get; }
+    Task<Result<bool>> SubscribeAsync(string endpoint, string p256dh, string auth, CancellationToken cancellationToken);
+    Task<Result<bool>> UnsubscribeAsync(string endpoint, CancellationToken cancellationToken);
+}
+
+public record PushSubscriptionRequest(string Endpoint, string P256dh, string Auth);
+public record PushKeyDto(string? PublicKey);
+public record PushUnsubscribeRequest(string Endpoint);
