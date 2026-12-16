@@ -13,7 +13,8 @@ public record ChatConversationDto(
     string? LastMessagePreview,
     DateTime? LastMessageAtUtc,
     bool LastMessageMine,
-    int UnreadCount);
+    int UnreadCount,
+    bool ChatOpen = true);
 
 public record ChatInboxDto(int UnreadTotal, IReadOnlyList<ChatConversationDto> Items);
 

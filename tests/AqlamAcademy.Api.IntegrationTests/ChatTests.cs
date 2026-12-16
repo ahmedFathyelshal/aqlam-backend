@@ -251,7 +251,7 @@ public class ChatTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsJsonAsync("/api/chat/conversations", new { organizationId = orgId, userId = teacherId })).StatusCode);
         Assert.Equal(0, (await Data(await student.GetAsync($"/api/chat/contacts?organizationId={orgId}"))).GetArrayLength());
         // What was already written stays readable.
-        (await student.GetAsync($"/api/chat/conversations/{id}")).EnsureSuccessStatusCode();
+        Assert.False((await Data(await student.GetAsync($"/api/chat/conversations/{id}"))).GetProperty("conversation").GetProperty("chatOpen").GetBoolean());
 
         // Runs the mailer as of a later moment and returns when the teacher was last emailed about this conversation.
         async Task<DateTime?> Mail(TimeSpan later)

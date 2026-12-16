@@ -76,7 +76,7 @@ public class ChatService(
         var users = await platform.Users.AsNoTracking().Where(u => otherIds.Contains(u.Id))
             .Select(u => new { u.Id, u.FullName, u.UserName }).ToDictionaryAsync(u => u.Id, cancellationToken);
         var orgs = await platform.Organizations.AsNoTracking().Where(o => orgIds.Contains(o.Id))
-            .Select(o => new { o.Id, o.Name, o.Slug }).ToDictionaryAsync(o => o.Id, cancellationToken);
+            .Select(o => new { o.Id, o.Name, o.Slug, Open = o.ChatEnabled && o.Status == OrganizationStatus.Active }).ToDictionaryAsync(o => o.Id, cancellationToken);
         var roles = await platform.Memberships.AsNoTracking()
             .Where(m => orgIds.Contains(m.OrganizationId) && otherIds.Contains(m.UserId))
             .Select(m => new { m.OrganizationId, m.UserId, m.Roles }).ToListAsync(cancellationToken);
@@ -87,7 +87,7 @@ public class ChatService(
             var name = users.TryGetValue(other, out var u) ? (string.IsNullOrWhiteSpace(u.FullName) ? u.UserName ?? string.Empty : u.FullName) : string.Empty;
             var role = roles.FirstOrDefault(r => r.OrganizationId == c.OrganizationId && r.UserId == other)?.Roles ?? OrganizationRole.None;
             return new ChatConversationDto(c.Id, c.OrganizationId, orgs.TryGetValue(c.OrganizationId, out var org) ? org.Name : string.Empty, org?.Slug ?? string.Empty, other, name, RoleLabel(role),
-                c.LastMessagePreview, c.LastMessageAtUtc, c.LastSenderUserId == me, unread.GetValueOrDefault(c.Id));
+                c.LastMessagePreview, c.LastMessageAtUtc, c.LastSenderUserId == me, unread.GetValueOrDefault(c.Id), org?.Open ?? false);
         }).ToList();
     }
 
