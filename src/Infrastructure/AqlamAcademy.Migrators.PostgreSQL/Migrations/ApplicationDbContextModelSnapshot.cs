@@ -197,6 +197,19 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations
                     b.ToTable("Notifications", "Communication");
                 });
 
+            modelBuilder.Entity("AqlamAcademy.Domain.Communication.PushPreference", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MutedTypes")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("PushPreferences", "Communication");
+                });
+
             modelBuilder.Entity("AqlamAcademy.Domain.Communication.PushSubscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2249,6 +2262,15 @@ namespace AqlamAcademy.Migrators.PostgreSQL.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("AqlamAcademy.Infrastructure.Persistence.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AqlamAcademy.Domain.Communication.PushPreference", b =>
+                {
                     b.HasOne("AqlamAcademy.Infrastructure.Persistence.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")

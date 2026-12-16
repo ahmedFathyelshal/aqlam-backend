@@ -352,4 +352,41 @@ public class ChatTests(ApiFactory factory)
         Assert.Null(await StudentSees(taughtCourse));
         Assert.Null((await ParentSees())[taughtCourse]);
     }
+
+    [Fact]
+    public async Task A_person_can_mute_one_kind_of_push_and_still_get_the_others()
+    {
+        var (teacher, org) = await TeacherWithPersonalOrgAsync(factory, "chatq");
+        var orgId = await OrgIdAsync(teacher, org);
+        var teacherId = await IdAsync(teacher);
+        var courseId = await MarketplaceTests.PublicCourseAsync(teacher, org, $"Mute {Guid.NewGuid():N}"[..14]);
+        var student = await JoinedStudentAsync(org, courseId, "chq");
+        var endpoint = $"https://push.example/{Guid.NewGuid():N}";
+        (await teacher.PostAsJsonAsync("/api/me/push/subscriptions", new { endpoint, p256dh = "BPublicKeyValue", auth = "authsecret" })).EnsureSuccessStatusCode();
+
+        // Everything is on to begin with; an unknown type is refused.
+        var before = await Data(await teacher.GetAsync("/api/me/push/preferences"));
+        Assert.All(before.GetProperty("types").EnumerateArray(), t => Assert.True(t.GetProperty("enabled").GetBoolean()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await teacher.PutAsJsonAsync("/api/me/push/preferences", new { muted = new[] { "Nonsense" } })).StatusCode);
+
+        // Messages muted: a new message raises the bell notification but sends no push.
+        var saved = await Data(await teacher.PutAsJsonAsync("/api/me/push/preferences", new { muted = new[] { "Message" } }));
+        Assert.False(saved.GetProperty("types").EnumerateArray().Single(t => t.GetProperty("type").GetString() == "Message").GetProperty("enabled").GetBoolean());
+        Assert.True(saved.GetProperty("types").EnumerateArray().Single(t => t.GetProperty("type").GetString() == "Announcement").GetProperty("enabled").GetBoolean());
+
+        var conversation = await Data(await student.PostAsJsonAsync("/api/chat/conversations", new { organizationId = orgId, userId = teacherId }));
+        var id = conversation.GetProperty("id").GetString();
+        (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "Hello teacher" })).EnsureSuccessStatusCode();
+        Assert.Equal(1, (await Data(await teacher.GetAsync("/api/me/notifications"))).GetProperty("unreadCount").GetInt32());
+        await Task.Delay(1500);
+        Assert.False(factory.Pushes.Sent.ContainsKey(endpoint), "a muted kind was pushed");
+
+        // Un-muting restores it: the next run of unread messages (after the teacher reads) is pushed.
+        (await teacher.PutAsJsonAsync("/api/me/push/preferences", new { muted = Array.Empty<string>() })).EnsureSuccessStatusCode();
+        (await teacher.GetAsync($"/api/chat/conversations/{id}")).EnsureSuccessStatusCode(); // opening marks it read
+        (await student.PostAsJsonAsync($"/api/chat/conversations/{id}/messages", new { body = "Another one" })).EnsureSuccessStatusCode();
+        for (var i = 0; i < 50 && !factory.Pushes.Sent.ContainsKey(endpoint); i++)
+            await Task.Delay(100);
+        Assert.True(factory.Pushes.Sent.ContainsKey(endpoint), "the un-muted kind was not pushed");
+    }
 }

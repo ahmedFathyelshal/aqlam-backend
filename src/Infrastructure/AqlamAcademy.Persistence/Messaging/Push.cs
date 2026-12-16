@@ -138,6 +138,36 @@ public class PushRegistry(ApplicationDbContext platform, ICurrentUserService cur
         return Result<bool>.Success(true);
     }
 
+    public async Task<PushPreferencesDto> GetPreferencesAsync(CancellationToken cancellationToken)
+    {
+        var userId = currentUser.UserId;
+        var muted = await platform.PushPreferences.AsNoTracking().Where(p => p.UserId == userId).Select(p => p.MutedTypes).FirstOrDefaultAsync(cancellationToken);
+        return Describe(muted);
+    }
+
+    public async Task<Result<PushPreferencesDto>> SetPreferencesAsync(IReadOnlyCollection<string> mutedTypes, CancellationToken cancellationToken)
+    {
+        var mask = 0;
+        foreach (var name in mutedTypes)
+        {
+            if (!Enum.TryParse<NotificationType>(name, out var type) || !Enum.IsDefined(type))
+                return Result<PushPreferencesDto>.Failure(new[] { "Unknown notification type." });
+            mask |= PushPreference.Bit(type);
+        }
+
+        var userId = currentUser.UserId;
+        var row = await platform.PushPreferences.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        if (row is null)
+            platform.PushPreferences.Add(new PushPreference { UserId = userId, MutedTypes = mask });
+        else
+            row.MutedTypes = mask;
+        await platform.SaveChangesAsync(cancellationToken);
+        return Result<PushPreferencesDto>.Success(Describe(mask));
+    }
+
+    private static PushPreferencesDto Describe(int muted) =>
+        new(Enum.GetValues<NotificationType>().Select(t => new PushTypePreferenceDto(t.ToString(), (muted & PushPreference.Bit(t)) == 0)).ToList());
+
     public async Task<Result<bool>> UnsubscribeAsync(string endpoint, CancellationToken cancellationToken)
     {
         var userId = currentUser.UserId;

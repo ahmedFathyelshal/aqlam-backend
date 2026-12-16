@@ -49,6 +49,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<AqlamAcademy.Domain.Communication.ChatConversation> ChatConversations => Set<AqlamAcademy.Domain.Communication.ChatConversation>();
     public DbSet<AqlamAcademy.Domain.Communication.ChatMessage> ChatMessages => Set<AqlamAcademy.Domain.Communication.ChatMessage>();
     public DbSet<AqlamAcademy.Domain.Communication.PushSubscription> PushSubscriptions => Set<AqlamAcademy.Domain.Communication.PushSubscription>();
+    public DbSet<AqlamAcademy.Domain.Communication.PushPreference> PushPreferences => Set<AqlamAcademy.Domain.Communication.PushPreference>();
     public DbSet<AqlamAcademy.Domain.Communication.ChatReport> ChatReports => Set<AqlamAcademy.Domain.Communication.ChatReport>();
 
     // Marketplace (public copies of public courses and listed teachers) and money

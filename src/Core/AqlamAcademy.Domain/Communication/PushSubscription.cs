@@ -13,3 +13,15 @@ public class PushSubscription
     public string Auth { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// Which kinds of notification a person does not want pushed to their browsers (they still appear in the bell).
+/// One bit per <see cref="NotificationType"/> value; no row means everything is pushed.
+/// </summary>
+public class PushPreference
+{
+    public Guid UserId { get; set; }
+    public int MutedTypes { get; set; }
+
+    public static int Bit(NotificationType type) => 1 << (int)type;
+}

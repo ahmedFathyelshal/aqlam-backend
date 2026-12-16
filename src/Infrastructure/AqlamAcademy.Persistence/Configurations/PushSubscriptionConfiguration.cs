@@ -20,3 +20,13 @@ public class PushSubscriptionConfiguration : IEntityTypeConfiguration<PushSubscr
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class PushPreferenceConfiguration : IEntityTypeConfiguration<PushPreference>
+{
+    public void Configure(EntityTypeBuilder<PushPreference> builder)
+    {
+        builder.ToTable("PushPreferences", SchemaNames.Communication);
+        builder.HasKey(x => x.UserId);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

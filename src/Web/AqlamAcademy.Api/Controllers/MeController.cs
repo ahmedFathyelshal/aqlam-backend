@@ -77,6 +77,15 @@ public class MeController : ControllerBase
     public async Task<IActionResult> PushSubscribe([FromBody] PushSubscriptionRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await _push.SubscribeAsync(request.Endpoint, request.P256dh, request.Auth, cancellationToken));
 
+    /// <summary>Which kinds of notification are pushed to this person's browsers.</summary>
+    [HttpGet("push/preferences")]
+    public async Task<IActionResult> PushPreferences(CancellationToken cancellationToken) =>
+        Ok(Result<PushPreferencesDto>.Success(await _push.GetPreferencesAsync(cancellationToken)));
+
+    [HttpPut("push/preferences")]
+    public async Task<IActionResult> SetPushPreferences([FromBody] PushPreferencesRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await _push.SetPreferencesAsync(request.Muted ?? [], cancellationToken));
+
     [HttpPost("push/unsubscribe")]
     public async Task<IActionResult> PushUnsubscribe([FromBody] PushUnsubscribeRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await _push.UnsubscribeAsync(request.Endpoint, cancellationToken));

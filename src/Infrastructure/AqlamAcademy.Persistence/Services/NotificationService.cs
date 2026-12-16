@@ -44,7 +44,15 @@ public class Notifier : INotifier
         await _platform.SaveChangesAsync(cancellationToken);
 
         if (_pushOptions.Value.Enabled)
-            _push.Enqueue(new PushMessage(userIds, n.Title, n.Body, n.Link));
+        {
+            var bit = PushPreference.Bit(n.Type);
+            var muted = await _platform.PushPreferences.AsNoTracking()
+                .Where(p => userIds.Contains(p.UserId) && (p.MutedTypes & bit) != 0)
+                .Select(p => p.UserId).ToListAsync(cancellationToken);
+            var wanting = userIds.Except(muted).ToList();
+            if (wanting.Count > 0)
+                _push.Enqueue(new PushMessage(wanting, n.Title, n.Body, n.Link));
+        }
 
         if (!n.SendEmail)
             return;

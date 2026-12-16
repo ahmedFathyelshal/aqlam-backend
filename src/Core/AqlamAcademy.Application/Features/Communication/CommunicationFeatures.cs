@@ -125,8 +125,15 @@ public interface IPushRegistry
     string? PublicKey { get; }
     Task<Result<bool>> SubscribeAsync(string endpoint, string p256dh, string auth, CancellationToken cancellationToken);
     Task<Result<bool>> UnsubscribeAsync(string endpoint, CancellationToken cancellationToken);
+    Task<PushPreferencesDto> GetPreferencesAsync(CancellationToken cancellationToken);
+    Task<Result<PushPreferencesDto>> SetPreferencesAsync(IReadOnlyCollection<string> mutedTypes, CancellationToken cancellationToken);
 }
 
 public record PushSubscriptionRequest(string Endpoint, string P256dh, string Auth);
 public record PushKeyDto(string? PublicKey);
+
+/// <summary>Every kind of notification and whether the person wants it pushed to their browsers.</summary>
+public record PushTypePreferenceDto(string Type, bool Enabled);
+public record PushPreferencesDto(IReadOnlyList<PushTypePreferenceDto> Types);
+public record PushPreferencesRequest(IReadOnlyList<string>? Muted);
 public record PushUnsubscribeRequest(string Endpoint);
