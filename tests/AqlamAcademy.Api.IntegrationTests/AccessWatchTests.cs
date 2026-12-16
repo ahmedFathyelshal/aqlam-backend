@@ -38,6 +38,25 @@ public class AccessWatchTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task People_who_work_in_a_school_may_sign_in_on_more_devices_than_students()
+    {
+        var (first, _) = await CourseTestHelpers.TeacherWithPersonalOrgAsync(factory, "staffdev");
+        var me = (await first.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/Auth/me")).GetProperty("data");
+        var userName = me.GetProperty("userName").GetString()!;
+        var userId = me.GetProperty("id").GetGuid();
+
+        // Five sessions in all fit (a student would already have lost the first at the third).
+        for (var i = 0; i < 4; i++)
+            (await factory.CreateBrowserClient().PostAsJsonAsync("/api/Auth/login", new { userName, password = TestUsers.Password })).EnsureSuccessStatusCode();
+        Assert.DoesNotContain(await AuditAsync(userId), a => a == "session.evicted");
+
+        // A sixth ends the oldest.
+        (await factory.CreateBrowserClient().PostAsJsonAsync("/api/Auth/login", new { userName, password = TestUsers.Password })).EnsureSuccessStatusCode();
+        Assert.Single(await AuditAsync(userId), a => a == "session.evicted");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await first.PostAsync("/api/Auth/refresh", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task Video_opened_from_many_addresses_or_many_videos_or_replayed_is_recorded_once_each()
     {
         var client = factory.CreateBrowserClient();

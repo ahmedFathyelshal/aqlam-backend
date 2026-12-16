@@ -11,6 +11,8 @@ What to set up before real schools use Aqlam. Written 2026-11-18. Hosting itself
 | `Cell__BaseDomain` | The API's own host. Other hosts are read as a school's custom domain. |
 | `Cors__AllowedOrigins__0` | The website's address. |
 | `App__PublicBaseUrl` | Address used in emailed password-reset links, e.g. `https://app.example.com`. If missing, the link falls back to the first CORS origin, then to `http://localhost:4200`. |
+| `Email__SmtpHost`, `Email__SmtpPort`, `Email__UserName`, `Email__Password`, `Email__FromAddress` | A real mail provider (section 2). Without a host, emails are only written to the log. Checked against a local mail catcher: the unread-chat email and its link arrive correctly. |
+| `Push__PublicKey`, `Push__PrivateKey`, `Push__Subject` | Browser push (section 4d). Generate one key pair, keep it safe; empty = push off. |
 | `ForwardedHeaders__Enabled` | `true` behind a hosting proxy, so rate limits and login records see the visitor's address. |
 
 ## 2. Email (password reset links, announcements)
@@ -105,7 +107,7 @@ Attachments are hosted in the same storage as videos (keys under `files/{org}/`)
 
 Platform admins read these in the admin console, Audit tab (type a prefix in the action filter: `session` or `media`). Nothing is blocked automatically; a person decides.
 
-- **Devices per account:** `JwtSettings__MaxDevices` (default 2). A new sign-in beyond the limit ends the oldest session and writes `session.evicted` (with both addresses). `JwtSettings__SharedAccountEvictionsPerDay` (default 3) such evictions in 24 hours write `session.shared-account`, at most once a day per account.
+- **Devices per account:** `JwtSettings__MaxDevices` (default 2) for students and parents, `JwtSettings__MaxDevicesStaff` (default 5) for anyone with an active owner, admin, coordinator, teacher, assistant or finance role (phone, laptop, classroom screen). A new sign-in beyond the limit ends the oldest session and writes `session.evicted` (with both addresses). `JwtSettings__SharedAccountEvictionsPerDay` (default 3) such evictions in 24 hours write `session.shared-account`, at most once a day per account.
 - **Video watch:** each time a player fetches a stream key, `MediaWatch` notes the account and address. Settings section `MediaWatch`: `MaxAddressesPerDay` (default 4) writes `media.shared-account`; `MaxVideosPerHour` (default 15) writes `media.bulk-access`; a token fetching its key past the limit writes `media.key-replay`. Each kind is written once per account per day. `MediaWatch__Enabled=false` turns it off.
 - **Limits:** counters are kept in memory, so a restart forgets them and a second API server would count separately. Attachments are not counted (their links go straight to storage). An address seen is the connection address: behind a proxy set `ForwardedHeaders__Enabled=true` or every viewer looks like the proxy.
 
@@ -142,5 +144,6 @@ Personal data requests: a user downloads a JSON copy of their own data from the 
 
 - Legal review of the terms and privacy texts (drafts, marked as such on the pages).
 - Saudi hosting and data-location decision, then update the "where data is stored" paragraph of the privacy policy.
-- An SMTP provider and `App__PublicBaseUrl` (sections 1 and 2).
+- An SMTP provider and `App__PublicBaseUrl` (sections 1 and 2), and a VAPID key pair for browser push (section 4d).
+- Lessons that still use pasted external links for files or videos are not protected by Aqlam: the course builder now warns the teacher on each one; they should upload the file or video instead.
 - A monitor on `/health` and a scheduled, off-site, verified backup (sections 3 and 4).

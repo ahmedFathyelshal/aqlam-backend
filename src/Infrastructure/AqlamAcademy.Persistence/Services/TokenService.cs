@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using AqlamAcademy.Application.Common.Models;
+using AqlamAcademy.Domain.Organizations;
 using AqlamAcademy.Application.Common.Authorization;
 using AqlamAcademy.Infrastructure.Persistence.Identity;
 
@@ -241,7 +242,11 @@ public class TokenService : ITokenService
 
         // 2. Enforce global threshold: If at or above the threshold BEFORE adding the new one, revoke the oldest.
         // We allow MaxDevicesAllowed - 1 so the newly created token meets the exact cap.
-        var maxDevices = Math.Max(1, _jwtSettings.MaxDevices);
+        var staffRoles = OrganizationRole.Owner | OrganizationRole.Admin | OrganizationRole.AcademicCoordinator | OrganizationRole.Teacher | OrganizationRole.Assistant | OrganizationRole.Finance;
+        var isStaff = (await _context.Memberships.AsNoTracking()
+            .Where(m => m.UserId == userId && m.Status == MembershipStatus.Active)
+            .Select(m => m.Roles).ToListAsync()).Any(r => (r & staffRoles) != 0);
+        var maxDevices = Math.Max(1, isStaff ? Math.Max(_jwtSettings.MaxDevices, _jwtSettings.MaxDevicesStaff) : _jwtSettings.MaxDevices);
         var evicted = 0;
         while (activeTokens.Count >= maxDevices)
         {
